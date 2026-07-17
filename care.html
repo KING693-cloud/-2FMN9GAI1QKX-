@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+    <title>Customer Care – NEXUS EARN</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+        body {
+            background: #0b0d17;
+            color: #fff;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 12px;
+        }
+
+        #pinLockScreen {
+            background: #111424;
+            border: 1px solid rgba(59, 130, 246, 0.2);
+            border-radius: 24px;
+            padding: 32px 24px;
+            max-width: 340px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+        }
+        #pinLockScreen .lock-icon {
+            font-size: 2.5rem;
+            color: #3b82f6;
+            margin-bottom: 8px;
+        }
+        #pinLockScreen h2 {
+            font-size: 1.3rem;
+            font-weight: 800;
+        }
+        #pinLockScreen h2 span {
+            background: linear-gradient(135deg, #60a5fa, #3b82f6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        #pinLockScreen p {
+            color: #9ca3af;
+            font-size: 0.8rem;
+            margin: 4px 0 18px;
+        }
+        .pin-dots {
+            display: flex;
+            justify-content: center;
+            gap: 14px;
+            margin-bottom: 20px;
+        }
+        .pin-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            border: 2px solid #4a5568;
+            background: transparent;
+            transition: all 0.3s;
+        }
+        .pin-dot.filled {
+            border-color: #3b82f6;
+            background: #3b82f6;
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.3);
+        }
+        .pin-dot.error {
+            border-color: #ef4444;
+            background: #ef4444;
+            animation: shake 0.3s;
+        }
+        @keyframes shake {
+            0%,
+            100% {
+                transform: translateX(0);
+            }
+            25% {
+                transform: translateX(-6px);
+            }
+            75% {
+                transform: translateX(6px);
+            }
+        }
+        .pin-keypad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            max-width: 230px;
+            margin: 0 auto;
+        }
+        .pin-key {
+            background: #1b203a;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 12px;
+            padding: 14px 0;
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: #fff;
+            cursor: pointer;
+            transition: all 0.2s;
+            user-select: none;
+        }
+        .pin-key:hover {
+            background: #2a2f4a;
+            border-color: #3b82f6;
+        }
+        .pin-key:active {
+            transform: scale(0.92);
+        }
+        .pin-key.empty {
+            background: transparent;
+            border: none;
+            cursor: default;
+        }
+        .pin-key.empty:hover {
+            background: transparent;
+            border: none;
+        }
+        .pin-key .icon {
+            font-size: 1rem;
+            color: #9ca3af;
+        }
+        .pin-error-msg {
+            color: #ef4444;
+            font-size: 0.7rem;
+            margin-top: 10px;
+            display: none;
+        }
+        .pin-error-msg.show {
+            display: block;
+        }
+
+        /* DASHBOARD */
+        #dashboard {
+            display: none;
+            width: 100%;
+            max-width: 1100px;
+            margin: 0 auto;
+            animation: fadeIn 0.5s ease;
+        }
+        #dashboard.active {
+            display: block;
+        }
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(16px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .care-header {
+            background: #1b203a;
+            border: 1px solid rgba(59, 130, 246, 0.25);
+            border-radius: 16px;
+            padding: 12px 18px;
+            margin-bottom: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .care-header .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .care-header .brand i {
+            font-size: 1.6rem;
+            color: #3b82f6;
+        }
+        .care-header .brand h1 {
+            font-size: 1.2rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #60a5fa, #3b82f6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .care-header .brand span {
+            font-size: 0.5rem;
+            background: rgba(59, 130, 246, 0.15);
+            color: #3b82f6;
+            padding: 2px 8px;
+            border-radius: 20px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .care-header .actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .care-header .actions button {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            color: #fff;
+            padding: 6px 14px;
+            border-radius: 30px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .care-header .actions button:hover {
+            background: rgba(59, 130, 246, 0.15);
+            border-color: #3b82f6;
+            color: #3b82f6;
+        }
+        .care-header .actions button.danger:hover {
+            background: rgba(239, 68, 68, 0.15);
+            border-color: #ef4444;
+            color: #ef4444;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        .stat-card {
+            background: #161a2e;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            border-radius: 12px;
+            padding: 12px 8px;
+            text-align: center;
+        }
+        .stat-card .number {
+            font-size: 1.2rem;
+            font-weight: 800;
+            color: #3b82f6;
+        }
+        .stat-card .label {
+            font-size: 0.55rem;
+            color: #9ca3af;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            margin-top: 2px;
+        }
+        .stat-card .icon {
+            font-size: 0.9rem;
+            color: #60a5fa;
+            display: block;
+            margin-bottom: 2px;
+        }
+
+        .panel {
+            background: #161a2e;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            border-radius: 14px;
+            padding: 14px 16px;
+            margin-bottom: 14px;
+        }
+        .panel h3 {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: #3b82f6;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .panel h3 i {
+            color: #60a5fa;
+        }
+
+        .search-row {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+        }
+        .search-row input {
+            flex: 1;
+            min-width: 150px;
+            background: #0b0d17;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 10px;
+            padding: 8px 12px;
+            color: #fff;
+            font-size: 0.85rem;
+            outline: none;
+        }
+        .search-row input:focus {
+            border-color: #3b82f6;
+        }
+        .search-row input::placeholder {
+            color: #4a5568;
+        }
+        .search-row button {
+            background: rgba(59, 130, 246, 0.08);
+            border: 1px solid rgba(59, 130, 246, 0.15);
+            color: #3b82f6;
+            padding: 6px 14px;
+            border-radius: 30px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.75rem;
+        }
+        .search-row button:hover {
+            background: rgba(59, 130, 246, 0.2);
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.7rem;
+        }
+        th {
+            text-align: left;
+            padding: 6px 6px;
+            color: #9ca3af;
+            font-weight: 600;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            white-space: nowrap;
+        }
+        td {
+            padding: 6px 6px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            vertical-align: middle;
+        }
+        .status-badge {
+            font-size: 0.5rem;
+            padding: 2px 8px;
+            border-radius: 20px;
+            font-weight: 700;
+            text-transform: uppercase;
+            display: inline-block;
+        }
+        .status-badge.active {
+            background: rgba(16, 185, 129, 0.12);
+            color: #10b981;
+        }
+        .status-badge.suspended {
+            background: rgba(239, 68, 68, 0.12);
+            color: #ef4444;
+        }
+
+        .btn-sm {
+            background: rgba(59, 130, 246, 0.08);
+            border: 1px solid rgba(59, 130, 246, 0.15);
+            color: #3b82f6;
+            padding: 3px 8px;
+            border-radius: 30px;
+            font-size: 0.6rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin: 1px;
+            white-space: nowrap;
+        }
+        .btn-sm:hover {
+            background: rgba(59, 130, 246, 0.2);
+        }
+        .btn-sm.danger {
+            border-color: rgba(239, 68, 68, 0.2);
+            color: #ef4444;
+        }
+        .btn-sm.danger:hover {
+            background: rgba(239, 68, 68, 0.12);
+        }
+        .btn-sm.success {
+            border-color: rgba(16, 185, 129, 0.2);
+            color: #10b981;
+        }
+        .btn-sm.success:hover {
+            background: rgba(16, 185, 129, 0.12);
+        }
+        .flex-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+
+        .notification-box {
+            max-height: 100px;
+            overflow-y: auto;
+            font-size: 0.7rem;
+            color: #d1d5db;
+        }
+        .notification-box div {
+            padding: 3px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+        }
+
+        /* SWAL OVERRIDE */
+        .swal2-popup {
+            background: #111424 !important;
+            border: 1px solid rgba(59, 130, 246, 0.2);
+        }
+        .swal2-title {
+            color: #fff !important;
+        }
+        .swal2-html-container {
+            color: #d1d5db !important;
+        }
+        .swal2-confirm {
+            background: linear-gradient(135deg, #60a5fa, #3b82f6) !important;
+            color: #fff !important;
+        }
+        .swal2-cancel {
+            background: #374151 !important;
+            color: #fff !important;
+        }
+        .swal2-input,
+        .swal2-textarea,
+        .swal2-select {
+            background: #0b0d17 !important;
+            border: 1px solid rgba(255, 255, 255, 0.08) !important;
+            color: #fff !important;
+        }
+
+        @media (max-width: 600px) {
+            #pinLockScreen {
+                padding: 24px 16px;
+            }
+            .pin-key {
+                font-size: 1.1rem;
+                padding: 12px 0;
+            }
+            .stats-grid {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 6px;
+            }
+            .stat-card .number {
+                font-size: 1rem;
+            }
+            .care-header {
+                flex-direction: column;
+                gap: 8px;
+                align-items: stretch;
+            }
+            .care-header .actions {
+                justify-content: center;
+            }
+            .search-row {
+                flex-direction: column;
+            }
+            .search-row input {
+                min-width: 100%;
+            }
+            .panel {
+                padding: 10px 12px;
+            }
+            table {
+                font-size: 0.6rem;
+            }
+            th,
+            td {
+                padding: 4px 4px;
+            }
+            .btn-sm {
+                font-size: 0.55rem;
+                padding: 2px 6px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ====== PIN LOCK ====== -->
+    <div id="pinLockScreen">
+        <div class="lock-icon"><i class="fa-solid fa-headset"></i></div>
+        <h2>Customer <span>Care</span></h2>
+        <p>Enter your PIN</p>
+        <div class="pin-dots" id="pinDots">
+            <div class="pin-dot" id="dot1"></div>
+            <div class="pin-dot" id="dot2"></div>
+            <div class="pin-dot" id="dot3"></div>
+            <div class="pin-dot" id="dot4"></div>
+        </div>
+        <div class="pin-keypad" id="pinKeypad">
+            <div class="pin-key" data-value="1">1</div>
+            <div class="pin-key" data-value="2">2</div>
+            <div class="pin-key" data-value="3">3</div>
+            <div class="pin-key" data-value="4">4</div>
+            <div class="pin-key" data-value="5">5</div>
+            <div class="pin-key" data-value="6">6</div>
+            <div class="pin-key" data-value="7">7</div>
+            <div class="pin-key" data-value="8">8</div>
+            <div class="pin-key" data-value="9">9</div>
+            <div class="pin-key empty"></div>
+            <div class="pin-key" data-value="0">0</div>
+            <div class="pin-key" id="pinDelete"><i class="fa-solid fa-delete-left icon"></i></div>
+        </div>
+        <div class="pin-error-msg" id="pinErrorMsg">Incorrect PIN. Try again.</div>
+    </div>
+
+    <!-- ====== DASHBOARD ====== -->
+    <div id="dashboard">
+        <div class="care-container">
+
+            <!-- HEADER -->
+            <header class="care-header">
+                <div class="brand">
+                    <i class="fa-solid fa-headset"></i>
+                    <h1>Customer Care</h1>
+                    <span>Support</span>
+                </div>
+                <div class="actions">
+                    <button onclick="refreshUsers()"><i class="fa-solid fa-rotate"></i></button>
+                    <button class="danger" onclick="logoutCare()"><i class="fa-solid fa-sign-out-alt"></i></button>
+                </div>
+            </header>
+
+            <!-- STATS -->
+            <div class="stats-grid" id="statsGrid">
+                <div class="stat-card">
+                    <span class="icon"><i class="fa-solid fa-users"></i></span>
+                    <div class="number" id="statUsers">0</div>
+                    <div class="label">Total</div>
+                </div>
+                <div class="stat-card">
+                    <span class="icon"><i class="fa-solid fa-circle-exclamation"></i></span>
+                    <div class="number" id="statSuspended">0</div>
+                    <div class="label">Suspended</div>
+                </div>
+                <div class="stat-card">
+                    <span class="icon"><i class="fa-solid fa-check-circle"></i></span>
+                    <div class="number" id="statActive">0</div>
+                    <div class="label">Active</div>
+                </div>
+            </div>
+
+            <!-- USER LIST -->
+            <div class="panel">
+                <h3><i class="fa-solid fa-list"></i> Users</h3>
+                <div class="search-row">
+                    <input type="text" id="searchInput" placeholder="Search..." />
+                    <button onclick="searchUsers()"><i class="fa-solid fa-search"></i></button>
+                    <button onclick="resetSearch()"><i class="fa-solid fa-times"></i></button>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Username</th>
+                                <th>Email</th>
+                                <th>Phone</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="userTableBody">
+                            <tr><td colspan="5" class="no-data" style="text-align:center;color:#6b7280;padding:12px;">Loading...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- NOTIFICATIONS -->
+            <div class="panel">
+                <h3><i class="fa-solid fa-bell"></i> Notifications</h3>
+                <div class="notification-box" id="notificationList">No notifications.</div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // FIREBASE CONFIG
+        // ============================================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyDUIQ5s-MI2V3rsi_uWBbRb5YGcFmjjKK4",
+            authDomain: "nexus-earn-1.firebaseapp.com",
+            projectId: "nexus-earn-1",
+            storageBucket: "nexus-earn-1.firebasestorage.app",
+            messagingSenderId: "779765076952",
+            appId: "1:779765076952:web:fa5fac51bef82e74b598ad",
+            databaseURL: "https://nexus-earn-1-default-rtdb.europe-west1.firebasedatabase.app"
+        };
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const rtdb = firebase.database();
+        const auth = firebase.auth();
+
+        // ============================================================
+        // PIN LOCK
+        // ============================================================
+        const CORRECT_PIN = '2226';
+        let enteredPin = '';
+        const pinDots = { 1: document.getElementById('dot1'), 2: document.getElementById('dot2'), 3: document.getElementById('dot3'),
+            4: document.getElementById('dot4') };
+        const pinErrorMsg = document.getElementById('pinErrorMsg');
+
+        function updateDots() {
+            for (let i = 1; i <= 4; i++) {
+                pinDots[i].className = i <= enteredPin.length ? 'pin-dot filled' : 'pin-dot';
+            }
+        }
+
+        function handlePinInput(value) {
+            if (enteredPin.length >= 4) return;
+            enteredPin += value;
+            updateDots();
+            if (enteredPin.length === 4) {
+                if (enteredPin === CORRECT_PIN) {
+                    document.getElementById('pinLockScreen').style.display = 'none';
+                    document.getElementById('dashboard').classList.add('active');
+                    refreshUsers();
+                } else {
+                    for (let i = 1; i <= 4; i++) pinDots[i].classList.add('error');
+                    pinErrorMsg.classList.add('show');
+                    setTimeout(() => {
+                        for (let i = 1; i <= 4; i++) pinDots[i].classList.remove('error');
+                        pinErrorMsg.classList.remove('show');
+                        enteredPin = '';
+                        updateDots();
+                    }, 800);
+                }
+            }
+        }
+
+        function handleDelete() {
+            if (enteredPin.length > 0) {
+                enteredPin = enteredPin.slice(0, -1);
+                updateDots();
+            }
+        }
+
+        document.querySelectorAll('.pin-key[data-value]').forEach(key => {
+            key.addEventListener('click', function() { handlePinInput(this.dataset.value); });
+        });
+        document.getElementById('pinDelete').addEventListener('click', handleDelete);
+        document.addEventListener('keydown', function(e) {
+            if (e.key >= '0' && e.key <= '9') handlePinInput(e.key);
+            else if (e.key === 'Backspace') handleDelete();
+        });
+
+        // ============================================================
+        // DATA
+        // ============================================================
+        let allUsers = [],
+            filteredUsers = [];
+
+        async function loadStats() {
+            try {
+                const snap = await rtdb.ref('users').once('value');
+                const users = snap.val() || {};
+                let total = 0,
+                    suspended = 0,
+                    active = 0;
+                for (const uid in users) {
+                    total++;
+                    const status = users[uid].status || 'active';
+                    if (status === 'suspended') suspended++;
+                    else active++;
+                }
+                document.getElementById('statUsers').textContent = total;
+                document.getElementById('statSuspended').textContent = suspended;
+                document.getElementById('statActive').textContent = active;
+            } catch (e) { console.error(e); }
+        }
+
+        async function loadUsers() {
+            const tbody = document.getElementById('userTableBody');
+            tbody.innerHTML = '<tr><td colspan="5" class="no-data" style="text-align:center;color:#6b7280;padding:12px;">Loading...</td></tr>';
+            try {
+                const snap = await rtdb.ref('users').once('value');
+                const users = snap.val() || {};
+                allUsers = [];
+                for (const uid in users) {
+                    allUsers.push({ uid, ...users[uid] });
+                }
+                allUsers.sort((a, b) => (a.username || '').localeCompare(b.username || ''));
+                filteredUsers = [...allUsers];
+                renderUsers(filteredUsers);
+                loadStats();
+            } catch (e) {
+                console.error(e);
+                tbody.innerHTML = '<tr><td colspan="5" class="no-data" style="text-align:center;color:#ef4444;">Error loading users.</td></tr>';
+            }
+        }
+
+        function renderUsers(users) {
+            const tbody = document.getElementById('userTableBody');
+            if (!users || users.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="no-data" style="text-align:center;color:#6b7280;padding:12px;">No users found.</td></tr>';
+                return;
+            }
+            let html = '';
+            users.forEach(u => {
+                const status = u.status || 'active';
+                const statusClass = status === 'active' ? 'active' : 'suspended';
+                html += `
+                    <tr>
+                        <td><strong>${u.username || 'N/A'}</strong></td>
+                        <td>${u.email || 'N/A'}</td>
+                        <td>${u.phone || 'N/A'}</td>
+                        <td><span class="status-badge ${statusClass}">${status}</span></td>
+                        <td>
+                            <div class="flex-actions">
+                                <button class="btn-sm" onclick="viewUser('${u.uid}')" title="View"><i class="fa-regular fa-eye"></i></button>
+                                <button class="btn-sm" onclick="editUser('${u.uid}')" title="Edit"><i class="fa-regular fa-pen-to-square"></i></button>
+                                <button class="btn-sm" onclick="resetPassword('${u.uid}')" title="Reset Password"><i class="fa-regular fa-envelope"></i></button>
+                                ${status === 'active' ? `<button class="btn-sm danger" onclick="suspendUser('${u.uid}')" title="Suspend"><i class="fa-solid fa-ban"></i></button>` :
+                                `<button class="btn-sm success" onclick="activateUser('${u.uid}')" title="Activate"><i class="fa-solid fa-check"></i></button>`}
+                                <button class="btn-sm" onclick="adjustBalance('${u.uid}')" title="Adjust Balance"><i class="fa-solid fa-coins"></i></button>
+                                <button class="btn-sm" onclick="resetBank('${u.uid}')" title="Reset Bank"><i class="fa-solid fa-building-columns"></i></button>
+                                <button class="btn-sm danger" onclick="resetAccount('${u.uid}')" title="Reset Account"><i class="fa-solid fa-arrow-rotate-left"></i></button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            });
+            tbody.innerHTML = html;
+        }
+
+        // ============================================================
+        // SEARCH
+        // ============================================================
+        function searchUsers() {
+            const query = document.getElementById('searchInput').value.toLowerCase().trim();
+            if (!query) { filteredUsers = [...allUsers];
+                renderUsers(filteredUsers); return; }
+            const filtered = allUsers.filter(u =>
+                (u.username && u.username.toLowerCase().includes(query)) ||
+                (u.email && u.email.toLowerCase().includes(query)) ||
+                (u.phone && u.phone.includes(query))
+            );
+            filteredUsers = filtered;
+            renderUsers(filteredUsers);
+        }
+
+        function resetSearch() {
+            document.getElementById('searchInput').value = '';
+            filteredUsers = [...allUsers];
+            renderUsers(filteredUsers);
+        }
+
+        // ============================================================
+        // VIEW USER
+        // ============================================================
+        async function viewUser(uid) {
+            const snap = await rtdb.ref('users/' + uid).once('value');
+            const u = snap.val();
+            if (!u) return Swal.fire({ title: 'Error', text: 'User not found.', icon: 'error', background: '#111424',
+                color: '#fff' });
+            Swal.fire({
+                title: `👤 ${u.username || 'User'}`,
+                html: `
+                    <div style="text-align:left;font-size:0.85rem;">
+                        <p><strong>UID:</strong> ${uid}</p>
+                        <p><strong>Email:</strong> ${u.email || 'N/A'}</p>
+                        <p><strong>Phone:</strong> ${u.phone || 'N/A'}</p>
+                        <p><strong>Balance:</strong> ₦${(u.balance || 0).toLocaleString()}</p>
+                        <p><strong>VIP:</strong> ${u.tierCode || 'NONE'}</p>
+                        <p><strong>Status:</strong> ${u.status || 'active'}</p>
+                        <p><strong>Bank:</strong> ${u.bankName || 'Not set'}</p>
+                        <p><strong>Joined:</strong> ${u.createdAt ? new Date(u.createdAt).toLocaleDateString() : 'N/A'}</p>
+                    </div>
+                `,
+                icon: 'info',
+                background: '#111424',
+                color: '#fff',
+                confirmButtonColor: '#3b82f6',
+                width: '90%',
+                maxWidth: '500px'
+            });
+        }
+
+        // ============================================================
+        // EDIT PROFILE
+        // ============================================================
+        async function editUser(uid) {
+            const snap = await rtdb.ref('users/' + uid).once('value');
+            const u = snap.val();
+            if (!u) return;
+            const { value: formValues } = await Swal.fire({
+                title: 'Edit Profile',
+                html: `
+                    <input id="swal-username" class="swal2-input" value="${u.username || ''}" placeholder="Username">
+                    <input id="swal-email" class="swal2-input" value="${u.email || ''}" placeholder="Email">
+                    <input id="swal-phone" class="swal2-input" value="${u.phone || ''}" placeholder="Phone">
+                `,
+                focusConfirm: false,
+                showCancelButton: true,
+                background: '#111424',
+                color: '#fff',
+                confirmButtonColor: '#3b82f6',
+                preConfirm: () => {
+                    const username = document.getElementById('swal-username').value.trim();
+                    const email = document.getElementById('swal-email').value.trim();
+                    const phone = document.getElementById('swal-phone').value.trim();
+                    if (!username) { Swal.showValidationMessage('Username required'); return; }
+                    return { username, email, phone };
+                }
+            });
+            if (!formValues) return;
+            await rtdb.ref('users/' + uid).update(formValues);
+            addNotification(`Profile updated for ${formValues.username}`);
+            Swal.fire({ title: 'Updated!', icon: 'success', timer: 1500, showConfirmButton: false, background: '#111424',
+                color: '#fff' });
+            refreshUsers();
+        }
+
+        // ============================================================
+        // RESET PASSWORD
+        // ============================================================
+        async function resetPassword(uid) {
+            const snap = await rtdb.ref('users/' + uid).once('value');
+            const u = snap.val();
+            if (!u || !u.email) {
+                return Swal.fire({ title: 'Error', text: 'No email address.', icon: 'error', background: '#111424',
+                    color: '#fff' });
+            }
+            const confirm = await Swal.fire({
+                title: 'Reset Password?',
+                text: `Send reset email to ${u.email}?`,
+                icon: 'question',
+                showCancelButton: true,
+                background: '#111424',
+                color: '#fff',
+                confirmButtonColor: '#3b82f6'
+            });
+            if (!confirm.isConfirmed) return;
+            try {
+                await auth.sendPasswordResetEmail(u.email);
+                addNotification(`Password reset email sent to ${u.email}`);
+                Swal.fire({ title: 'Sent!', text: `Reset link sent to ${u.email}`, icon: 'success', background: '#111424',
+                    color: '#fff' });
+            } catch (e) {
+                Swal.fire({ title: 'Error', text: e.message, icon: 'error', background: '#111424', color: '#fff' });
+            }
+        }
+
+        // ============================================================
+        // SUSPEND / ACTIVATE
+        // ============================================================
+        async function suspendUser(uid) {
+            const confirm = await Swal.fire({
+                title: 'Suspend User?',
+                text: 'User will be locked out.',
+                icon: 'warning',
+                showCancelButton: true,
+                background: '#111424',
+                color: '#fff',
+                confirmButtonColor: '#ef4444',
+                cancelButtonColor: '#3b82f6'
+            });
+            if (!confirm.isConfirmed) return;
+            await rtdb.ref('users/' + uid).update({ status: 'suspended' });
+            addNotification(`User ${uid} suspended.`);
+            Swal.fire({ title: 'Suspended', icon: 'success', timer: 1500, showConfirmButton: false, background: '#111424',
+                color: '#fff' });
+            refreshUsers();
+        }
+
+        async function activateUser(uid) {
+            await rtdb.ref('users/' + uid).update({ status: 'active' });
+            addNotification(`User ${uid} activated.`);
+            Swal.fire({ title: 'Activated', icon: 'success', timer: 1500, showConfirmButton: false, background: '#111424',
+                color: '#fff' });
+            refreshUsers();
+        }
+
+        // ============================================================
+        // ADJUST BALANCE
+        // ============================================================
+        async function adjustBalance(uid) {
+            const { value: form } = await Swal.fire({
+                title: 'Adjust Balance',
+                html: `
+                    <input id="swal-amount" class="swal2-input" type="number" placeholder="Amount" step="100" min="1" />
+                    <select id="swal-type" class="swal2-input">
+                        <option value="credit">Credit (Add)</option>
+                        <option value="debit">Debit (Deduct)</option>
+                    </select>
+                    <input id="swal-reason" class="swal2-input" placeholder="Reason" />
+                `,
+                focusConfirm: false,
+                showCancelButton: true,
+                background: '#111424',
+                color: '#fff',
+                confirmButtonColor: '#3b82f6',
+                preConfirm: () => {
+                    const amount = parseInt(document.getElementById('swal-amount').value);
+                    const type = document.getElementById('swal-type').value;
+                    const reason = document.getElementById('swal-reason').value.trim() || 'Manual adjustment';
+                    if (isNaN(amount) || amount <= 0) { Swal.showValidationMessage('Enter valid amount'); return; }
+                    return { amount, type, reason };
+                }
+            });
+            if (!form) return;
+            const userRef = rtdb.ref('users/' + uid);
+            const snap = await userRef.once('value');
+            const currentBalance = snap.val()?.balance || 0;
+            const newBalance = form.type === 'credit' ? currentBalance + form.amount : currentBalance - form.amount;
+            if (newBalance < 0) {
+                return Swal.fire({ title: 'Error', text: 'Balance cannot go negative.', icon: 'error', background: '#111424',
+                    color: '#fff' });
+            }
+            await userRef.update({ balance: newBalance });
+            await rtdb.ref('ledger').push({
+                uid: uid,
+                title: `${form.type === 'credit' ? '➕' : '➖'} Manual ${form.type} - ${form.reason}`,
+                amount: form.amount,
+                type: form.type,
+                timestamp: new Date().toISOString()
+            });
+            addNotification(`Balance adjusted for ${uid}: ${form.type} ₦${form.amount}`);
+            Swal.fire({ title: 'Updated!', text: `New balance: ₦${newBalance.toLocaleString()}`, icon: 'success', timer: 2000,
+                showConfirmButton: false, background: '#111424', color: '#fff' });
+            refreshUsers();
+        }
+
+        // ============================================================
+        // RESET BANK DETAILS
+        // ============================================================
+        async function resetBank(uid) {
+            const confirm = await Swal.fire({
+                title: 'Reset Bank Details?',
+                text: 'This will clear the user\'s bank info so they can re‑link.',
+                icon: 'warning',
+                showCancelButton: true,
+                background: '#111424',
+                color: '#fff',
+                confirmButtonColor: '#ef4444',
+                cancelButtonColor: '#3b82f6'
+            });
+            if (!confirm.isConfirmed) return;
+            await rtdb.ref('users/' + uid).update({
+                bankName: null,
+                accountNumber: null,
+                accountName: null
+            });
+            addNotification(`Bank details reset for ${uid}`);
+            Swal.fire({ title: 'Bank reset', icon: 'success', timer: 1500, showConfirmButton: false, background: '#111424',
+                color: '#fff' });
+            refreshUsers();
+        }
+
+        // ============================================================
+        // RESET ACCOUNT (clear VIP, contract, bank, but keep balance)
+        // ============================================================
+        async function resetAccount(uid) {
+            const confirm = await Swal.fire({
+                title: 'Reset Account?',
+                text: 'This will clear VIP tier, contract days, bank details, and yield. Balance will remain.',
+                icon: 'warning',
+                showCancelButton: true,
+                background: '#111424',
+                color: '#fff',
+                confirmButtonColor: '#ef4444',
+                cancelButtonColor: '#3b82f6'
+            });
+            if (!confirm.isConfirmed) return;
+            await rtdb.ref('users/' + uid).update({
+                tierCode: 'NONE',
+                contractDaysRemaining: 0,
+                activeDailyYield: 0,
+                bankName: null,
+                accountNumber: null,
+                accountName: null,
+                lastMiningClaimDate: null,
+                lastAttendanceClaimDate: null
+            });
+            addNotification(`Account reset for ${uid}`);
+            Swal.fire({ title: 'Account reset', icon: 'success', timer: 1500, showConfirmButton: false, background: '#111424',
+                color: '#fff' });
+            refreshUsers();
+        }
+
+        // ============================================================
+        // NOTIFICATIONS
+        // ============================================================
+        function addNotification(msg) {
+            const list = document.getElementById('notificationList');
+            const div = document.createElement('div');
+            div.textContent = '🔔 ' + msg + ' – ' + new Date().toLocaleTimeString();
+            list.prepend(div);
+            if (list.children.length > 10) list.removeChild(list.lastChild);
+            rtdb.ref('admin/notifications').push({
+                message: msg,
+                timestamp: new Date().toISOString(),
+                read: false,
+                source: 'care'
+            });
+        }
+
+        async function loadNotifications() {
+            try {
+                const snap = await rtdb.ref('admin/notifications').orderByChild('timestamp').limitToLast(10).once('value');
+                const list = document.getElementById('notificationList');
+                if (!snap.exists()) { list.innerHTML = 'No notifications.'; return; }
+                const data = snap.val();
+                const items = Object.values(data).reverse();
+                let html = '';
+                items.forEach(item => {
+                    const time = item.timestamp ? new Date(item.timestamp).toLocaleTimeString() : '';
+                    html += `<div>🔔 ${item.message} – ${time}</div>`;
+                });
+                list.innerHTML = html;
+            } catch (e) { console.error(e); }
+        }
+
+        // ============================================================
+        // REFRESH
+        // ============================================================
+        function refreshUsers() {
+            loadUsers();
+            loadNotifications();
+            Swal.fire({ title: 'Refreshed', icon: 'success', timer: 800, showConfirmButton: false, background: '#111424',
+                color: '#fff' });
+        }
+
+        // ============================================================
+        // LOGOUT
+        // ============================================================
+        function logoutCare() {
+            Swal.fire({
+                title: 'Logout?',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#ef4444',
+                cancelButtonColor: '#3b82f6',
+                background: '#111424',
+                color: '#fff'
+            }).then(r => { if (r.isConfirmed) window.location.href = 'index.html'; });
+        }
+
+        // ============================================================
+        // INIT
+        // ============================================================
+        // Dashboard loads after PIN.
+    </script>
+</body>
+</html>

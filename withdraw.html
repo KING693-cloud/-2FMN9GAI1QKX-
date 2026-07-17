@@ -1,0 +1,1498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+    <title>Withdrawal Payout Manager – NEXUS EARN</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+    <style>
+        /* ================================================================
+           RESET & BASE – identical to deposit admin but with gold/orange theme
+           ================================================================ */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+
+        body {
+            background: #0b0d17;
+            color: #fff;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            transition: background 0.3s;
+        }
+
+        #pinLockScreen {
+            background: #111424;
+            border: 1px solid rgba(245, 158, 11, 0.25);
+            border-radius: 28px;
+            padding: 40px 30px;
+            max-width: 380px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+        }
+
+        #pinLockScreen .lock-icon {
+            font-size: 3rem;
+            color: #f59e0b;
+            margin-bottom: 10px;
+        }
+
+        #pinLockScreen h2 {
+            font-size: 1.5rem;
+            font-weight: 800;
+        }
+
+        #pinLockScreen h2 span {
+            background: linear-gradient(135deg, #fbbf24, #f59e0b);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        #pinLockScreen p {
+            color: #9ca3af;
+            font-size: 0.85rem;
+            margin: 6px 0 20px;
+        }
+
+        .pin-dots {
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .pin-dot {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            border: 2px solid #4a5568;
+            background: transparent;
+            transition: all 0.3s;
+        }
+
+        .pin-dot.filled {
+            border-color: #f59e0b;
+            background: #f59e0b;
+            box-shadow: 0 0 12px rgba(245, 158, 11, 0.3);
+        }
+
+        .pin-dot.error {
+            border-color: #ef4444;
+            background: #ef4444;
+            animation: shake 0.3s;
+        }
+
+        @keyframes shake {
+            0%,
+            100% {
+                transform: translateX(0);
+            }
+            25% {
+                transform: translateX(-6px);
+            }
+            75% {
+                transform: translateX(6px);
+            }
+        }
+
+        .pin-keypad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            max-width: 240px;
+            margin: 0 auto;
+        }
+
+        .pin-key {
+            background: #1b203a;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 14px;
+            padding: 16px 0;
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: #fff;
+            cursor: pointer;
+            transition: all 0.2s;
+            user-select: none;
+        }
+
+        .pin-key:hover {
+            background: #2a2f4a;
+            border-color: #f59e0b;
+        }
+
+        .pin-key:active {
+            transform: scale(0.92);
+        }
+
+        .pin-key.empty {
+            background: transparent;
+            border: none;
+            cursor: default;
+        }
+
+        .pin-key .icon {
+            font-size: 1.2rem;
+            color: #9ca3af;
+        }
+
+        .pin-error-msg {
+            color: #ef4444;
+            font-size: 0.75rem;
+            margin-top: 12px;
+            display: none;
+        }
+
+        .pin-error-msg.show {
+            display: block;
+        }
+
+        #dashboard {
+            display: none;
+            width: 100%;
+            max-width: 1200px;
+            margin: 0 auto;
+            animation: fadeIn 0.6s ease;
+        }
+
+        #dashboard.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .admin-header {
+            background: #1b203a;
+            border: 1px solid rgba(245, 158, 11, 0.25);
+            border-radius: 20px;
+            padding: 16px 24px;
+            margin-bottom: 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .admin-header .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .admin-header .brand i {
+            font-size: 2rem;
+            color: #f59e0b;
+        }
+
+        .admin-header .brand h1 {
+            font-size: 1.5rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #fbbf24, #f59e0b);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .admin-header .brand span {
+            font-size: 0.65rem;
+            background: rgba(245, 158, 11, 0.15);
+            color: #f59e0b;
+            padding: 4px 12px;
+            border-radius: 30px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .admin-header .actions {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .admin-header .actions button {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            color: #fff;
+            padding: 8px 18px;
+            border-radius: 30px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .admin-header .actions button:hover {
+            background: rgba(245, 158, 11, 0.15);
+            border-color: #f59e0b;
+            color: #f59e0b;
+        }
+
+        .admin-header .actions button.danger:hover {
+            background: rgba(239, 68, 68, 0.15);
+            border-color: #ef4444;
+            color: #ef4444;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 14px;
+            margin-bottom: 24px;
+        }
+
+        .stat-card {
+            background: #161a2e;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            border-radius: 16px;
+            padding: 18px 14px;
+            text-align: center;
+            border-left: 4px solid #f59e0b;
+        }
+
+        .stat-card .number {
+            font-size: 1.4rem;
+            font-weight: 800;
+            color: #f59e0b;
+        }
+
+        .stat-card .label {
+            font-size: 0.6rem;
+            color: #9ca3af;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-top: 4px;
+        }
+
+        .stat-card .icon {
+            font-size: 1.2rem;
+            color: #fbbf24;
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        .stat-card.pending {
+            border-left-color: #f59e0b;
+        }
+        .stat-card.approved {
+            border-left-color: #3b82f6;
+        }
+        .stat-card.approved-sum {
+            border-left-color: #10b981;
+        }
+        .stat-card.declined {
+            border-left-color: #ef4444;
+        }
+        .stat-card.total {
+            border-left-color: #8b5cf6;
+        }
+
+        .panel {
+            background: #161a2e;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            border-radius: 16px;
+            padding: 18px 20px;
+            margin-bottom: 18px;
+        }
+
+        .panel h3 {
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: #f59e0b;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .panel h3 i {
+            color: #fbbf24;
+        }
+
+        .panel .panel-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 14px;
+            align-items: center;
+        }
+
+        .panel .panel-toolbar input {
+            background: #0b0d17;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 10px;
+            padding: 8px 14px;
+            color: #fff;
+            font-size: 0.85rem;
+            outline: none;
+            flex: 1;
+            min-width: 180px;
+        }
+
+        .panel .panel-toolbar input::placeholder {
+            color: #4a5568;
+        }
+
+        .panel .panel-toolbar input:focus {
+            border-color: #f59e0b;
+        }
+
+        .panel .panel-toolbar select {
+            background: #0b0d17;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 10px;
+            padding: 8px 14px;
+            color: #fff;
+            font-size: 0.85rem;
+            outline: none;
+            min-width: 140px;
+        }
+
+        .panel .panel-toolbar select:focus {
+            border-color: #f59e0b;
+        }
+
+        .panel .panel-toolbar .btn-sm {
+            background: rgba(245, 158, 11, 0.08);
+            border: 1px solid rgba(245, 158, 11, 0.15);
+            color: #f59e0b;
+            padding: 6px 14px;
+            border-radius: 30px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .panel .panel-toolbar .btn-sm:hover {
+            background: rgba(245, 158, 11, 0.2);
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+            gap: 16px;
+        }
+
+        .withdrawal-card {
+            background: #1b203a;
+            border: 1px solid rgba(245, 158, 11, 0.15);
+            border-radius: 20px;
+            padding: 18px 16px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .withdrawal-card:hover {
+            border-color: #f59e0b;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 30px rgba(245, 158, 11, 0.1);
+        }
+
+        .withdrawal-card .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .withdrawal-card .user-info {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .withdrawal-card .user-name {
+            font-weight: 900;
+            font-size: 1.1rem;
+            color: #fff;
+            letter-spacing: 0.3px;
+        }
+
+        .withdrawal-card .vip-badge {
+            font-size: 0.55rem;
+            background: rgba(245, 158, 11, 0.15);
+            color: #f59e0b;
+            padding: 1px 10px;
+            border-radius: 12px;
+            display: inline-block;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            width: fit-content;
+        }
+
+        .withdrawal-card .vip-badge.none {
+            background: rgba(107, 114, 128, 0.15);
+            color: #6b7280;
+        }
+
+        .withdrawal-card .phone-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.85rem;
+            color: #9ca3af;
+            margin: 4px 0 6px 0;
+        }
+
+        .withdrawal-card .phone-row .phone-number {
+            color: #10b981;
+            font-weight: 600;
+            font-size: 0.95rem;
+            letter-spacing: 0.5px;
+        }
+
+        .withdrawal-card .copy-btn-icon {
+            background: transparent;
+            border: none;
+            color: #9ca3af;
+            cursor: pointer;
+            font-size: 0.8rem;
+            padding: 0 4px;
+            transition: color 0.2s;
+        }
+
+        .withdrawal-card .copy-btn-icon:hover {
+            color: #f59e0b;
+        }
+
+        .withdrawal-card .bank-details {
+            background: #0b0d17;
+            border-radius: 12px;
+            padding: 12px 14px;
+            margin: 10px 0 12px 0;
+            border-left: 3px solid #f59e0b;
+        }
+
+        .withdrawal-card .bank-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 4px 0;
+            font-size: 0.8rem;
+        }
+
+        .withdrawal-card .bank-row .label {
+            color: #9ca3af;
+        }
+
+        .withdrawal-card .bank-row .value {
+            font-weight: 700;
+            color: #fff;
+            text-align: right;
+            word-break: break-all;
+        }
+
+        .withdrawal-card .bank-row .value.bank-name {
+            color: #fbbf24;
+        }
+        .withdrawal-card .bank-row .value.account-number {
+            color: #10b981;
+            font-size: 1rem;
+            letter-spacing: 0.5px;
+        }
+        .withdrawal-card .bank-row .value.account-name {
+            color: #d1d5db;
+        }
+
+        .withdrawal-card .amount-breakdown {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 8px;
+            margin: 12px 0 14px 0;
+            background: #0b0d17;
+            border-radius: 12px;
+            padding: 10px 12px;
+            text-align: center;
+        }
+
+        .withdrawal-card .amount-item .label {
+            font-size: 0.6rem;
+            color: #9ca3af;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        .withdrawal-card .amount-item .value {
+            font-weight: 700;
+            font-size: 1rem;
+        }
+
+        .withdrawal-card .amount-item .value.gross {
+            color: #fff;
+        }
+        .withdrawal-card .amount-item .value.tax {
+            color: #ef4444;
+        }
+        .withdrawal-card .amount-item .value.net {
+            color: #10b981;
+        }
+
+        .withdrawal-card .card-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 4px;
+            flex-wrap: wrap;
+        }
+
+        .withdrawal-card .card-actions .btn-sm {
+            flex: 1;
+            justify-content: center;
+            padding: 6px 12px;
+            font-size: 0.7rem;
+            min-width: 80px;
+        }
+
+        .withdrawal-card .card-actions .btn-sm:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .withdrawal-card .processing-spinner {
+            display: none;
+            margin-left: 4px;
+        }
+
+        .withdrawal-card .processing-spinner .fa-spinner {
+            animation: spin 1s linear infinite;
+        }
+
+        .copy-indicator {
+            font-size: 0.6rem;
+            color: #10b981;
+            display: none;
+            margin-left: 4px;
+        }
+
+        .copy-indicator.show {
+            display: inline;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.78rem;
+        }
+
+        th {
+            text-align: left;
+            padding: 10px 8px;
+            color: #9ca3af;
+            font-weight: 600;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            white-space: nowrap;
+        }
+
+        td {
+            padding: 10px 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            vertical-align: middle;
+        }
+
+        .status-badge {
+            font-size: 0.55rem;
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-weight: 700;
+            text-transform: uppercase;
+            display: inline-block;
+        }
+
+        .status-badge.pending {
+            background: rgba(245, 158, 11, 0.15);
+            color: #f59e0b;
+        }
+        .status-badge.approved {
+            background: rgba(59, 130, 246, 0.15);
+            color: #3b82f6;
+        }
+        .status-badge.rejected {
+            background: rgba(239, 68, 68, 0.15);
+            color: #ef4444;
+        }
+
+        .no-data {
+            text-align: center;
+            color: #6b7280;
+            padding: 20px 0;
+            font-size: 0.85rem;
+        }
+
+        .live-toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #1b203a;
+            border-left: 4px solid #f59e0b;
+            padding: 16px 22px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            z-index: 9999;
+            transform: translateX(120%);
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            max-width: 380px;
+        }
+
+        .live-toast.show {
+            transform: translateX(0);
+        }
+
+        .live-toast .toast-title {
+            font-weight: 700;
+            font-size: 0.95rem;
+            color: #f59e0b;
+        }
+        .live-toast .toast-body {
+            font-size: 0.8rem;
+            color: #d1d5db;
+            margin-top: 4px;
+        }
+
+        @media (max-width: 600px) {
+            #pinLockScreen {
+                padding: 28px 20px;
+            }
+            .pin-key {
+                font-size: 1.2rem;
+                padding: 14px 0;
+            }
+            .admin-header {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 10px;
+            }
+            .admin-header .actions {
+                justify-content: center;
+            }
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 10px;
+            }
+            .panel .panel-toolbar {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .panel .panel-toolbar input,
+            .panel .panel-toolbar select {
+                width: 100%;
+                min-width: unset;
+            }
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+            .withdrawal-card .bank-row {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 2px;
+            }
+            .withdrawal-card .bank-row .value {
+                text-align: left;
+                width: 100%;
+            }
+            .withdrawal-card .amount-breakdown {
+                grid-template-columns: 1fr 1fr 1fr;
+                gap: 4px;
+            }
+        }
+
+        .swal2-popup {
+            background: #111424 !important;
+            border: 1px solid rgba(245, 158, 11, 0.2);
+        }
+        .swal2-title {
+            color: #fff !important;
+        }
+        .swal2-html-container {
+            color: #d1d5db !important;
+        }
+        .swal2-confirm {
+            background: linear-gradient(135deg, #fbbf24, #f59e0b) !important;
+            color: #111424 !important;
+        }
+        .swal2-cancel {
+            background: #374151 !important;
+            color: #fff !important;
+        }
+        .swal2-input {
+            background: #0b0d17 !important;
+            border: 1px solid rgba(255, 255, 255, 0.08) !important;
+            color: #fff !important;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ================================================================
+    PIN LOCK SCREEN
+    ================================================================ -->
+    <div id="pinLockScreen">
+        <div class="lock-icon"><i class="fa-solid fa-hand-holding-dollar"></i></div>
+        <h2>Withdrawal <span>Payout</span></h2>
+        <p>Enter your secure PIN to manage payouts</p>
+        <div class="pin-dots" id="pinDots">
+            <div class="pin-dot" id="dot1"></div>
+            <div class="pin-dot" id="dot2"></div>
+            <div class="pin-dot" id="dot3"></div>
+            <div class="pin-dot" id="dot4"></div>
+        </div>
+        <div class="pin-keypad" id="pinKeypad">
+            <div class="pin-key" data-value="1">1</div>
+            <div class="pin-key" data-value="2">2</div>
+            <div class="pin-key" data-value="3">3</div>
+            <div class="pin-key" data-value="4">4</div>
+            <div class="pin-key" data-value="5">5</div>
+            <div class="pin-key" data-value="6">6</div>
+            <div class="pin-key" data-value="7">7</div>
+            <div class="pin-key" data-value="8">8</div>
+            <div class="pin-key" data-value="9">9</div>
+            <div class="pin-key empty"></div>
+            <div class="pin-key" data-value="0">0</div>
+            <div class="pin-key" id="pinDelete"><i class="fa-solid fa-delete-left icon"></i></div>
+        </div>
+        <div class="pin-error-msg" id="pinErrorMsg">Incorrect PIN. Try again.</div>
+    </div>
+
+    <!-- ================================================================
+    DASHBOARD
+    ================================================================ -->
+    <div id="dashboard">
+        <div class="container">
+
+            <!-- HEADER -->
+            <header class="admin-header">
+                <div class="brand">
+                    <i class="fa-solid fa-hand-holding-dollar"></i>
+                    <h1>Withdrawal Payout</h1>
+                    <span>Admin</span>
+                </div>
+                <div class="actions">
+                    <button onclick="refreshData()"><i class="fa-solid fa-rotate"></i> Refresh</button>
+                    <button class="danger" onclick="logoutAdmin()"><i class="fa-solid fa-sign-out-alt"></i> Logout</button>
+                </div>
+            </header>
+
+            <!-- STATS (5 cards) -->
+            <div class="stats-grid">
+                <div class="stat-card pending">
+                    <span class="icon"><i class="fa-solid fa-clock"></i></span>
+                    <div class="number" id="statPending">0</div>
+                    <div class="label">Pending</div>
+                </div>
+                <div class="stat-card approved">
+                    <span class="icon"><i class="fa-regular fa-circle-check"></i></span>
+                    <div class="number" id="statApprovedCount">0</div>
+                    <div class="label">Approved (count)</div>
+                </div>
+                <div class="stat-card approved-sum">
+                    <span class="icon"><i class="fa-solid fa-circle-check"></i></span>
+                    <div class="number" id="statApprovedTotal">₦0</div>
+                    <div class="label">Total Approved</div>
+                </div>
+                <div class="stat-card declined">
+                    <span class="icon"><i class="fa-solid fa-circle-xmark"></i></span>
+                    <div class="number" id="statDeclinedTotal">₦0</div>
+                    <div class="label">Total Declined</div>
+                </div>
+                <div class="stat-card total">
+                    <span class="icon"><i class="fa-solid fa-coins"></i></span>
+                    <div class="number" id="statTotal">0</div>
+                    <div class="label">Total Requests</div>
+                </div>
+            </div>
+
+            <!-- PENDING WITHDRAWALS (CARD VIEW) -->
+            <div class="panel" id="pendingPanel">
+                <h3><i class="fa-solid fa-list"></i> Pending Withdrawals</h3>
+                <div class="panel-toolbar">
+                    <input type="text" id="pendingSearch" placeholder="Search by user, bank, or account..." oninput="filterPending()" />
+                    <select id="pendingFilter" onchange="filterPending()">
+                        <option value="all">All Banks</option>
+                        <option value="PalmPay">PalmPay</option>
+                        <option value="OPay">OPay</option>
+                        <option value="Kuda Bank">Kuda Bank</option>
+                        <option value="GTBank">GTBank</option>
+                        <option value="Access Bank">Access Bank</option>
+                        <option value="Zenith Bank">Zenith Bank</option>
+                        <option value="UBA">UBA</option>
+                        <option value="First Bank">First Bank</option>
+                        <option value="Fidelity Bank">Fidelity Bank</option>
+                        <option value="Union Bank">Union Bank</option>
+                        <option value="Moniepoint">Moniepoint</option>
+                        <option value="Other">Other</option>
+                    </select>
+                    <button class="btn-sm" onclick="refreshData()"><i class="fa-solid fa-rotate"></i> Refresh</button>
+                </div>
+                <div id="pendingCardsContainer">
+                    <div class="no-data">Loading...</div>
+                </div>
+            </div>
+
+            <!-- RECENT ACTIVITY (TABLE) -->
+            <div class="panel">
+                <h3><i class="fa-solid fa-clock-rotate-left"></i> Recent Activity</h3>
+                <div class="panel-toolbar">
+                    <input type="text" id="historySearch" placeholder="Search..." oninput="filterHistory()" />
+                    <select id="historyStatusFilter" onchange="filterHistory()">
+                        <option value="all">All Statuses</option>
+                        <option value="pending">Pending</option>
+                        <option value="approved">Approved</option>
+                        <option value="rejected">Rejected</option>
+                    </select>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>User</th>
+                                <th>Amount</th>
+                                <th>Status</th>
+                                <th>Bank</th>
+                                <th>Time</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyTableBody">
+                            <tr><td colspan="5" class="no-data">Loading...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ================================================================
+    LIVE TOAST
+    ================================================================ -->
+    <div class="live-toast" id="liveToast">
+        <div class="toast-title"><i class="fa-solid fa-bell"></i> New Withdrawal</div>
+        <div class="toast-body" id="toastBody">User X requested ₦Y</div>
+    </div>
+
+    <!-- ================================================================
+    JAVASCRIPT – WITHDRAWAL ADMIN (CORRECT BOT: 8841432213...)
+    ================================================================ -->
+    <script>
+        // ================================================================
+        //  FIREBASE CONFIG
+        // ================================================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyDUIQ5s-MI2V3rsi_uWBbRb5YGcFmjjKK4",
+            authDomain: "nexus-earn-1.firebaseapp.com",
+            projectId: "nexus-earn-1",
+            storageBucket: "nexus-earn-1.firebasestorage.app",
+            messagingSenderId: "779765076952",
+            appId: "1:779765076952:web:fa5fac51bef82e74b598ad",
+            databaseURL: "https://nexus-earn-1-default-rtdb.europe-west1.firebasedatabase.app"
+        };
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const rtdb = firebase.database();
+
+        // ================================================================
+        //  PIN LOCK (2463)
+        // ================================================================
+        const CORRECT_PIN = '2463';
+        let enteredPin = '';
+        const pinDots = {
+            1: document.getElementById('dot1'),
+            2: document.getElementById('dot2'),
+            3: document.getElementById('dot3'),
+            4: document.getElementById('dot4')
+        };
+        const pinErrorMsg = document.getElementById('pinErrorMsg');
+
+        function updateDots() {
+            for (let i = 1; i <= 4; i++) {
+                pinDots[i].className = i <= enteredPin.length ? 'pin-dot filled' : 'pin-dot';
+            }
+        }
+
+        function handlePinInput(value) {
+            if (enteredPin.length >= 4) return;
+            enteredPin += value;
+            updateDots();
+            if (enteredPin.length === 4) {
+                if (enteredPin === CORRECT_PIN) {
+                    document.getElementById('pinLockScreen').style.display = 'none';
+                    document.getElementById('dashboard').classList.add('active');
+                    initDashboard();
+                } else {
+                    for (let i = 1; i <= 4; i++) pinDots[i].classList.add('error');
+                    pinErrorMsg.classList.add('show');
+                    setTimeout(() => {
+                        for (let i = 1; i <= 4; i++) pinDots[i].classList.remove('error');
+                        pinErrorMsg.classList.remove('show');
+                        enteredPin = '';
+                        updateDots();
+                    }, 800);
+                }
+            }
+        }
+
+        function handleDelete() {
+            if (enteredPin.length > 0) {
+                enteredPin = enteredPin.slice(0, -1);
+                updateDots();
+            }
+        }
+
+        document.querySelectorAll('.pin-key[data-value]').forEach(key => {
+            key.addEventListener('click', function() { handlePinInput(this.dataset.value); });
+        });
+        document.getElementById('pinDelete').addEventListener('click', handleDelete);
+        document.addEventListener('keydown', function(e) {
+            if (e.key >= '0' && e.key <= '9') handlePinInput(e.key);
+            else if (e.key === 'Backspace') handleDelete();
+        });
+
+        // ================================================================
+        //  TELEGRAM NOTIFICATIONS – CORRECT WITHDRAWAL BOT
+        //  TOKEN: 8841432213:AAETCxJWPmJx_Dq-_tLyVSski0j7sctBgiA
+        //  ADMINS: Solomon (8966823502) & Bamzy (8558942573)
+        // ================================================================
+        const WITHDRAWAL_BOT_TOKEN = '8841432213:AAETCxJWPmJx_Dq-_tLyVSski0j7sctBgiA';
+        const ADMIN_CHAT_IDS = [
+            '8966823502', // Solomon
+            '8558942573' // Bamzy
+        ];
+
+        async function sendTelegramMessage(message) {
+            if (!navigator.onLine) return;
+            const url = `https://api.telegram.org/bot${WITHDRAWAL_BOT_TOKEN}/sendMessage`;
+            for (const chatId of ADMIN_CHAT_IDS) {
+                if (!chatId) continue;
+                try {
+                    const resp = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            chat_id: chatId,
+                            text: message,
+                            parse_mode: 'HTML'
+                        })
+                    });
+                    const data = await resp.json();
+                    if (data.ok) {
+                        console.log(`✅ Withdrawal notification sent to ${chatId}`);
+                    } else {
+                        console.error(`❌ Telegram error ${chatId}:`, data.description);
+                    }
+                } catch (e) {
+                    console.error(`❌ Network error ${chatId}:`, e);
+                }
+            }
+        }
+
+        // ================================================================
+        //  DASHBOARD LOGIC
+        // ================================================================
+        let allWithdrawals = [];
+        let userCache = {};
+        let pendingListener = null;
+        // Local processing lock to prevent double action
+        const processingLocks = {};
+
+        async function initDashboard() {
+            await loadData();
+            pendingListener = rtdb.ref('withdrawals').orderByChild('status').equalTo('pending');
+            pendingListener.on('child_added', (snap) => {
+                const data = snap.val();
+                const username = data.username || 'User';
+                const amount = data.grossAmount || 0;
+                showToast(`New withdrawal from ${username} – ₦${amount}`);
+                setTimeout(loadData, 1500);
+            });
+        }
+
+        async function loadData() {
+            try {
+                const snap = await rtdb.ref('withdrawals').once('value');
+                const data = snap.val() || {};
+                allWithdrawals = [];
+                for (const key in data) {
+                    allWithdrawals.push({ id: key, ...data[key] });
+                }
+                allWithdrawals.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+                // Preload user data for pending withdrawals (phone, VIP)
+                const pending = allWithdrawals.filter(w => (w.status || 'pending') === 'pending');
+                for (const w of pending) {
+                    if (w.uid && !userCache[w.uid]) {
+                        const userSnap = await rtdb.ref('users/' + w.uid).once('value');
+                        if (userSnap.exists()) {
+                            userCache[w.uid] = userSnap.val();
+                        } else {
+                            userCache[w.uid] = { tierCode: 'NONE', phone: '' };
+                        }
+                    }
+                }
+
+                updateStats();
+                renderPendingCards();
+                renderHistory();
+            } catch (e) {
+                console.error('Error loading data:', e);
+            }
+        }
+
+        function updateStats() {
+            let pending = 0,
+                approved = 0,
+                total = allWithdrawals.length;
+            let totalApproved = 0,
+                totalDeclined = 0;
+
+            allWithdrawals.forEach(w => {
+                const status = w.status || 'pending';
+                const gross = w.grossAmount || 0;
+                if (status === 'pending') pending++;
+                else if (status === 'approved') {
+                    approved++;
+                    totalApproved += gross;
+                } else if (status === 'rejected') {
+                    totalDeclined += gross;
+                }
+            });
+
+            document.getElementById('statPending').textContent = pending;
+            document.getElementById('statApprovedCount').textContent = approved;
+            document.getElementById('statApprovedTotal').textContent = '₦' + totalApproved.toLocaleString();
+            document.getElementById('statDeclinedTotal').textContent = '₦' + totalDeclined.toLocaleString();
+            document.getElementById('statTotal').textContent = total;
+        }
+
+        function renderPendingCards() {
+            const container = document.getElementById('pendingCardsContainer');
+            const pending = allWithdrawals.filter(w => (w.status || 'pending') === 'pending');
+            const searchVal = document.getElementById('pendingSearch').value.toLowerCase().trim();
+            const bankFilter = document.getElementById('pendingFilter').value;
+
+            let filtered = pending;
+            if (searchVal) {
+                filtered = filtered.filter(w =>
+                    (w.username || '').toLowerCase().includes(searchVal) ||
+                    (w.bankName || '').toLowerCase().includes(searchVal) ||
+                    (w.accountNumber || '').includes(searchVal) ||
+                    (w.accountName || '').toLowerCase().includes(searchVal)
+                );
+            }
+            if (bankFilter !== 'all') {
+                filtered = filtered.filter(w => (w.bankName || '') === bankFilter);
+            }
+
+            if (filtered.length === 0) {
+                container.innerHTML = '<div class="no-data">No pending withdrawals.</div>';
+                return;
+            }
+
+            let html = '';
+            filtered.forEach(w => {
+                const gross = w.grossAmount || 0;
+                const tax = w.taxWithheld || (gross * 0.10);
+                const net = w.netAmount || (gross - tax);
+                const username = w.username || 'Unknown';
+                const bank = w.bankName || 'N/A';
+                const account = w.accountNumber || 'N/A';
+                const accountName = w.accountName || 'N/A';
+                const time = w.timestamp ? new Date(w.timestamp).toLocaleString() : '';
+
+                // Get user data from cache
+                const userData = w.uid ? userCache[w.uid] : null;
+                const tier = userData ? userData.tierCode || 'NONE' : 'NONE';
+                const phone = userData ? userData.phone || '' : '';
+                const vipBadge = tier !== 'NONE' ?
+                    `<span class="vip-badge"><i class="fa-solid fa-crown"></i> ${tier}</span>` :
+                    `<span class="vip-badge none">Standard</span>`;
+
+                const fullDetails = `${bank} - ${account} - ₦${net.toLocaleString()}`;
+                const isProcessing = processingLocks[w.id] || false;
+
+                html += `
+                    <div class="withdrawal-card" id="card_${w.id}">
+                        <div class="card-header">
+                            <div class="user-info">
+                                <span class="user-name">${username}</span>
+                                ${vipBadge}
+                                ${phone ? `<span style="font-size:0.75rem;color:#10b981;"><i class="fa-solid fa-phone"></i> ${phone}</span>` : ''}
+                            </div>
+                            <div style="font-size:0.7rem;color:#9ca3af;">
+                                <i class="fa-regular fa-clock"></i> ${time}
+                            </div>
+                        </div>
+
+                        <div class="bank-details">
+                            <div class="bank-row">
+                                <span class="label"><i class="fa-solid fa-building-columns"></i> Bank</span>
+                                <span class="value bank-name">${bank}</span>
+                            </div>
+                            <div class="bank-row">
+                                <span class="label"><i class="fa-solid fa-hashtag"></i> Account Number</span>
+                                <span class="value account-number">${account}</span>
+                            </div>
+                            <div class="bank-row">
+                                <span class="label"><i class="fa-regular fa-user"></i> Account Name</span>
+                                <span class="value account-name">${accountName}</span>
+                            </div>
+                        </div>
+
+                        <div class="amount-breakdown">
+                            <div class="amount-item">
+                                <div class="label">Gross</div>
+                                <div class="value gross">₦${gross.toLocaleString()}</div>
+                            </div>
+                            <div class="amount-item">
+                                <div class="label">Tax (10%)</div>
+                                <div class="value tax">-₦${tax.toLocaleString()}</div>
+                            </div>
+                            <div class="amount-item">
+                                <div class="label">Net</div>
+                                <div class="value net">₦${net.toLocaleString()}</div>
+                            </div>
+                        </div>
+
+                        <div style="display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+                            <button class="btn-sm copy-btn-icon" onclick="copyText('${bank}', this)" style="background:rgba(245,158,11,0.1); padding:4px 12px; border-radius:30px;">
+                                <i class="fa-regular fa-copy"></i> Copy Bank
+                            </button>
+                            <button class="btn-sm copy-btn-icon" onclick="copyText('${account}', this)" style="background:rgba(245,158,11,0.1); padding:4px 12px; border-radius:30px;">
+                                <i class="fa-regular fa-copy"></i> Copy Account
+                            </button>
+                            <button class="btn-sm copy-btn-icon" onclick="copyText('${fullDetails}', this)" style="background:rgba(245,158,11,0.1); padding:4px 12px; border-radius:30px;">
+                                <i class="fa-regular fa-copy"></i> Full Details
+                            </button>
+                            <span class="copy-indicator" id="copyFull_${w.id}">✓</span>
+                        </div>
+
+                        <div class="card-actions">
+                            <button class="btn-sm success" id="approveBtn_${w.id}" onclick="approveWithdrawal('${w.id}')" ${isProcessing ? 'disabled' : ''}>
+                                <i class="fa-solid fa-check"></i> Approve
+                                ${isProcessing ? '<span class="processing-spinner" style="display:inline;"><i class="fa-solid fa-spinner fa-pulse"></i></span>' : ''}
+                            </button>
+                            <button class="btn-sm danger" id="rejectBtn_${w.id}" onclick="rejectWithdrawal('${w.id}')" ${isProcessing ? 'disabled' : ''}>
+                                <i class="fa-solid fa-xmark"></i> Decline
+                                ${isProcessing ? '<span class="processing-spinner" style="display:inline;"><i class="fa-solid fa-spinner fa-pulse"></i></span>' : ''}
+                            </button>
+                        </div>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+
+        function filterPending() { renderPendingCards(); }
+
+        function renderHistory() {
+            const tbody = document.getElementById('historyTableBody');
+            const searchVal = document.getElementById('historySearch').value.toLowerCase().trim();
+            const statusFilter = document.getElementById('historyStatusFilter').value;
+
+            let filtered = allWithdrawals;
+            if (searchVal) {
+                filtered = filtered.filter(w =>
+                    (w.username || '').toLowerCase().includes(searchVal) ||
+                    (w.bankName || '').toLowerCase().includes(searchVal) ||
+                    (w.accountNumber || '').includes(searchVal)
+                );
+            }
+            if (statusFilter !== 'all') {
+                filtered = filtered.filter(w => (w.status || 'pending') === statusFilter);
+            }
+            const display = filtered.slice(0, 50);
+            if (display.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="no-data">No history.</td></tr>';
+                return;
+            }
+            let html = '';
+            display.forEach(w => {
+                const status = w.status || 'pending';
+                const time = w.timestamp ? new Date(w.timestamp).toLocaleString() : '';
+                html += `
+                    <tr>
+                        <td>${w.username || 'Unknown'}</td>
+                        <td>₦${(w.grossAmount || 0).toLocaleString()}</td>
+                        <td><span class="status-badge ${status}">${status}</span></td>
+                        <td>${w.bankName || 'N/A'}</td>
+                        <td style="font-size:0.6rem;">${time}</td>
+                    </tr>
+                `;
+            });
+            tbody.innerHTML = html;
+        }
+
+        function filterHistory() { renderHistory(); }
+
+        // ================================================================
+        //  ACTIONS (Approve / Decline) with processing lock
+        // ================================================================
+        async function approveWithdrawal(id) {
+            if (processingLocks[id]) {
+                showToast('Processing this withdrawal, please wait...', true);
+                return;
+            }
+            processingLocks[id] = true;
+            const approveBtn = document.getElementById(`approveBtn_${id}`);
+            const rejectBtn = document.getElementById(`rejectBtn_${id}`);
+            if (approveBtn) approveBtn.disabled = true;
+            if (rejectBtn) rejectBtn.disabled = true;
+            if (approveBtn) {
+                approveBtn.innerHTML = `<i class="fa-solid fa-check"></i> Approving <span class="processing-spinner" style="display:inline;"><i class="fa-solid fa-spinner fa-pulse"></i></span>`;
+            }
+
+            const confirm = await Swal.fire({
+                title: 'Approve Withdrawal?',
+                text: 'This will mark it as approved for payout.',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#10b981',
+                cancelButtonColor: '#ef4444',
+                background: '#111424',
+                color: '#fff'
+            });
+            if (!confirm.isConfirmed) {
+                processingLocks[id] = false;
+                if (approveBtn) {
+                    approveBtn.disabled = false;
+                    approveBtn.innerHTML = `<i class="fa-solid fa-check"></i> Approve`;
+                }
+                if (rejectBtn) rejectBtn.disabled = false;
+                return;
+            }
+
+            try {
+                const w = allWithdrawals.find(w => w.id === id);
+                await rtdb.ref('withdrawals/' + id).update({
+                    status: 'approved',
+                    approvedAt: new Date().toISOString()
+                });
+
+                const msg = `
+        ✅ <b>Withdrawal Approved</b>
+
+        👤 User: ${w.username || 'Unknown'}
+        💰 Gross Amount: ₦${(w.grossAmount || 0).toLocaleString()}
+        💵 Net Payout: ₦${(w.netAmount || 0).toLocaleString()}
+        🏦 Bank: ${w.bankName || 'N/A'}
+        🔢 Account: ${w.accountNumber || 'N/A'} (${w.accountName || 'N/A'})
+        🕐 Time: ${new Date().toLocaleString()}
+        `;
+                await sendTelegramMessage(msg);
+
+                Swal.fire({ title: 'Approved', icon: 'success', timer: 1500, showConfirmButton: false, background: '#111424', color: '#fff' });
+                refreshData();
+            } catch (error) {
+                console.error('Error approving withdrawal:', error);
+                Swal.fire({ title: 'Error', text: 'Could not approve. Please try again.', icon: 'error', background: '#111424', color: '#fff' });
+            } finally {
+                processingLocks[id] = false;
+                refreshData();
+            }
+        }
+
+        async function rejectWithdrawal(id) {
+            if (processingLocks[id]) {
+                showToast('Processing this withdrawal, please wait...', true);
+                return;
+            }
+            processingLocks[id] = true;
+            const approveBtn = document.getElementById(`approveBtn_${id}`);
+            const rejectBtn = document.getElementById(`rejectBtn_${id}`);
+            if (approveBtn) approveBtn.disabled = true;
+            if (rejectBtn) rejectBtn.disabled = true;
+            if (rejectBtn) {
+                rejectBtn.innerHTML = `<i class="fa-solid fa-xmark"></i> Declining <span class="processing-spinner" style="display:inline;"><i class="fa-solid fa-spinner fa-pulse"></i></span>`;
+            }
+
+            const { value: reason } = await Swal.fire({
+                title: 'Decline Withdrawal',
+                input: 'text',
+                inputPlaceholder: 'Reason (optional)',
+                showCancelButton: true,
+                confirmButtonColor: '#ef4444',
+                cancelButtonColor: '#f59e0b',
+                background: '#111424',
+                color: '#fff'
+            });
+            if (reason === undefined) {
+                processingLocks[id] = false;
+                if (rejectBtn) {
+                    rejectBtn.disabled = false;
+                    rejectBtn.innerHTML = `<i class="fa-solid fa-xmark"></i> Decline`;
+                }
+                if (approveBtn) approveBtn.disabled = false;
+                return;
+            }
+
+            try {
+                const w = allWithdrawals.find(w => w.id === id);
+                // ==== RETURN FULL GROSS AMOUNT TO USER ====
+                if (w && w.uid && w.grossAmount) {
+                    try {
+                        const userRef = rtdb.ref('users/' + w.uid);
+                        const userSnap = await userRef.once('value');
+                        if (userSnap.exists()) {
+                            const currentBalance = userSnap.val().balance || 0;
+                            const refundAmount = w.grossAmount;
+                            await userRef.update({
+                                balance: currentBalance + refundAmount
+                            });
+                            await rtdb.ref('ledger').push({
+                                uid: w.uid,
+                                title: `🔄 Full Withdrawal Refund – ${w.username || 'User'}`,
+                                amount: refundAmount,
+                                type: 'credit',
+                                timestamp: new Date().toISOString(),
+                                reason: 'Withdrawal declined by admin – full gross amount refunded'
+                            });
+                            console.log(`✅ Refunded FULL ₦${refundAmount} to user ${w.uid}`);
+                        }
+                    } catch (err) {
+                        console.error('❌ Refund error:', err);
+                    }
+                }
+
+                await rtdb.ref('withdrawals/' + id).update({
+                    status: 'rejected',
+                    reason: reason || 'No reason provided',
+                    rejectedAt: new Date().toISOString()
+                });
+
+                const msg = `
+        ❌ <b>Withdrawal Declined</b>
+
+        👤 User: ${w.username || 'Unknown'}
+        💰 Gross Amount: ₦${(w.grossAmount || 0).toLocaleString()}
+        🏦 Bank: ${w.bankName || 'N/A'}
+        🔢 Account: ${w.accountNumber || 'N/A'} (${w.accountName || 'N/A'})
+        📝 Reason: ${reason || 'No reason provided'}
+        🔄 FULL AMOUNT (₦${(w.grossAmount || 0).toLocaleString()}) returned to user balance
+        🕐 Time: ${new Date().toLocaleString()}
+        `;
+                await sendTelegramMessage(msg);
+
+                Swal.fire({
+                    title: 'Declined',
+                    html: `Withdrawal declined.<br /><strong>FULL ₦${(w.grossAmount || 0).toLocaleString()}</strong> has been returned to the user's balance.<br /><small>(No 10% deduction applied on refund)</small>`,
+                    icon: 'info',
+                    timer: 3000,
+                    showConfirmButton: false,
+                    background: '#111424',
+                    color: '#fff'
+                });
+                refreshData();
+            } catch (error) {
+                console.error('Error rejecting withdrawal:', error);
+                Swal.fire({ title: 'Error', text: 'Could not decline. Please try again.', icon: 'error', background: '#111424', color: '#fff' });
+            } finally {
+                processingLocks[id] = false;
+                refreshData();
+            }
+        }
+
+        // ================================================================
+        //  COPY FUNCTION
+        // ================================================================
+        function copyText(text, btnElement) {
+            if (!text) return;
+            const fallback = () => {
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.select();
+                try {
+                    document.execCommand('copy');
+                    showCopyFeedback(btnElement);
+                } catch (e) {
+                    Swal.fire({ title: 'Error', text: 'Could not copy.', icon: 'error', background: '#111424', color: '#fff' });
+                }
+                document.body.removeChild(textarea);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(() => showCopyFeedback(btnElement)).catch(fallback);
+            } else {
+                fallback();
+            }
+        }
+
+        function showCopyFeedback(btn) {
+            if (!btn) return;
+            const card = btn.closest('.withdrawal-card');
+            if (card) {
+                const parent = btn.closest('div');
+                if (parent) {
+                    const indicator = parent.querySelector('.copy-indicator');
+                    if (indicator) {
+                        indicator.classList.add('show');
+                        setTimeout(() => indicator.classList.remove('show'), 2000);
+                    }
+                }
+            }
+            Swal.fire({ title: 'Copied!', icon: 'success', timer: 800, showConfirmButton: false, background: '#111424', color: '#fff' });
+        }
+
+        // ================================================================
+        //  TOAST
+        // ================================================================
+        let toastTimeout;
+
+        function showToast(message) {
+            const toast = document.getElementById('liveToast');
+            document.getElementById('toastBody').textContent = message;
+            toast.classList.add('show');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => toast.classList.remove('show'), 6000);
+        }
+
+        // ================================================================
+        //  REFRESH & LOGOUT
+        // ================================================================
+        function refreshData() {
+            loadData();
+            Swal.fire({ title: 'Refreshed', icon: 'success', timer: 800, showConfirmButton: false, background: '#111424', color: '#fff' });
+        }
+
+        function logoutAdmin() {
+            Swal.fire({
+                title: 'Logout?',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#ef4444',
+                cancelButtonColor: '#f59e0b',
+                background: '#111424',
+                color: '#fff'
+            }).then(r => { if (r.isConfirmed) window.location.href = 'index.html'; });
+        }
+
+        window.addEventListener('beforeunload', function() { if (pendingListener) pendingListener.off(); });
+    </script>
+</body>
+</html>

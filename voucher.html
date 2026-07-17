@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+    <title>Promotions – NEXUS EARN</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+        body {
+            background: #0b0d17;
+            color: #fff;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 12px;
+        }
+
+        #pinLockScreen {
+            background: #111424;
+            border: 1px solid rgba(245, 158, 11, 0.2);
+            border-radius: 24px;
+            padding: 32px 24px;
+            max-width: 340px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+        }
+        #pinLockScreen .lock-icon {
+            font-size: 2.5rem;
+            color: #f59e0b;
+            margin-bottom: 8px;
+        }
+        #pinLockScreen h2 {
+            font-size: 1.3rem;
+            font-weight: 800;
+        }
+        #pinLockScreen h2 span {
+            background: linear-gradient(135deg, #fbbf24, #f59e0b);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        #pinLockScreen p {
+            color: #9ca3af;
+            font-size: 0.8rem;
+            margin: 4px 0 18px;
+        }
+        .pin-dots {
+            display: flex;
+            justify-content: center;
+            gap: 14px;
+            margin-bottom: 20px;
+        }
+        .pin-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            border: 2px solid #4a5568;
+            background: transparent;
+            transition: all 0.3s;
+        }
+        .pin-dot.filled {
+            border-color: #f59e0b;
+            background: #f59e0b;
+            box-shadow: 0 0 10px rgba(245, 158, 11, 0.3);
+        }
+        .pin-dot.error {
+            border-color: #ef4444;
+            background: #ef4444;
+            animation: shake 0.3s;
+        }
+        @keyframes shake {
+            0%,
+            100% {
+                transform: translateX(0);
+            }
+            25% {
+                transform: translateX(-6px);
+            }
+            75% {
+                transform: translateX(6px);
+            }
+        }
+        .pin-keypad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            max-width: 230px;
+            margin: 0 auto;
+        }
+        .pin-key {
+            background: #1b203a;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 12px;
+            padding: 14px 0;
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: #fff;
+            cursor: pointer;
+            transition: all 0.2s;
+            user-select: none;
+        }
+        .pin-key:hover {
+            background: #2a2f4a;
+            border-color: #f59e0b;
+        }
+        .pin-key:active {
+            transform: scale(0.92);
+        }
+        .pin-key.empty {
+            background: transparent;
+            border: none;
+            cursor: default;
+        }
+        .pin-key.empty:hover {
+            background: transparent;
+            border: none;
+        }
+        .pin-key .icon {
+            font-size: 1rem;
+            color: #9ca3af;
+        }
+        .pin-error-msg {
+            color: #ef4444;
+            font-size: 0.7rem;
+            margin-top: 10px;
+            display: none;
+        }
+        .pin-error-msg.show {
+            display: block;
+        }
+
+        /* ---- DASHBOARD ---- */
+        #dashboard {
+            display: none;
+            width: 100%;
+            max-width: 1000px;
+            margin: 0 auto;
+            animation: fadeIn 0.5s ease;
+        }
+        #dashboard.active {
+            display: block;
+        }
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(16px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .promo-header {
+            background: #1b203a;
+            border: 1px solid rgba(245, 158, 11, 0.25);
+            border-radius: 16px;
+            padding: 12px 18px;
+            margin-bottom: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .promo-header .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .promo-header .brand i {
+            font-size: 1.6rem;
+            color: #f59e0b;
+        }
+        .promo-header .brand h1 {
+            font-size: 1.2rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #fbbf24, #f59e0b);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .promo-header .brand span {
+            font-size: 0.5rem;
+            background: rgba(245, 158, 11, 0.15);
+            color: #f59e0b;
+            padding: 2px 8px;
+            border-radius: 20px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .promo-header .actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .promo-header .actions button {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            color: #fff;
+            padding: 6px 14px;
+            border-radius: 30px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .promo-header .actions button:hover {
+            background: rgba(245, 158, 11, 0.15);
+            border-color: #f59e0b;
+            color: #f59e0b;
+        }
+        .promo-header .actions button.danger:hover {
+            background: rgba(239, 68, 68, 0.15);
+            border-color: #ef4444;
+            color: #ef4444;
+        }
+
+        /* STATS - TIGHT */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        .stat-card {
+            background: #161a2e;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            border-radius: 12px;
+            padding: 12px 8px;
+            text-align: center;
+        }
+        .stat-card .number {
+            font-size: 1.2rem;
+            font-weight: 800;
+            color: #f59e0b;
+        }
+        .stat-card .label {
+            font-size: 0.55rem;
+            color: #9ca3af;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            margin-top: 2px;
+        }
+        .stat-card .icon {
+            font-size: 0.9rem;
+            color: #fbbf24;
+            display: block;
+            margin-bottom: 2px;
+        }
+
+        /* PANELS */
+        .panel {
+            background: #161a2e;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            border-radius: 14px;
+            padding: 14px 16px;
+            margin-bottom: 14px;
+        }
+        .panel h3 {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: #f59e0b;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .panel h3 i {
+            color: #fbbf24;
+        }
+
+        .flex-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #fbbf24, #f59e0b);
+            border: none;
+            color: #111424;
+            font-weight: 700;
+            padding: 8px 18px;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 0.8rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn-primary:hover {
+            transform: scale(1.02);
+            box-shadow: 0 4px 16px rgba(245, 158, 11, 0.3);
+        }
+
+        /* VOUCHER CARDS - TIGHT */
+        .voucher-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 12px;
+        }
+        .voucher-card {
+            background: #0b0d17;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 12px 14px;
+            transition: all 0.3s;
+        }
+        .voucher-card:hover {
+            border-color: rgba(245, 158, 11, 0.25);
+        }
+        .voucher-card .voucher-code {
+            font-size: 1rem;
+            font-weight: 800;
+            color: #f59e0b;
+            font-family: monospace;
+            letter-spacing: 0.5px;
+        }
+        .voucher-card .voucher-details {
+            font-size: 0.65rem;
+            color: #9ca3af;
+            margin-top: 4px;
+            line-height: 1.4;
+        }
+        .voucher-card .voucher-details .amounts {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 3px;
+            margin-top: 3px;
+        }
+        .voucher-card .voucher-details .amounts span {
+            background: rgba(245, 158, 11, 0.08);
+            padding: 1px 6px;
+            border-radius: 3px;
+            font-size: 0.6rem;
+            color: #fbbf24;
+        }
+        .voucher-card .voucher-status {
+            display: inline-block;
+            font-size: 0.5rem;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 20px;
+            text-transform: uppercase;
+            margin-top: 6px;
+        }
+        .voucher-card .voucher-status.active {
+            background: rgba(16, 185, 129, 0.12);
+            color: #10b981;
+        }
+        .voucher-card .voucher-status.expired {
+            background: rgba(239, 68, 68, 0.12);
+            color: #ef4444;
+        }
+        .voucher-card .voucher-status.claimed {
+            background: rgba(245, 158, 11, 0.12);
+            color: #f59e0b;
+        }
+        .voucher-card .voucher-actions {
+            display: flex;
+            gap: 6px;
+            margin-top: 8px;
+            flex-wrap: wrap;
+        }
+        .voucher-card .voucher-actions button {
+            background: rgba(245, 158, 11, 0.08);
+            border: 1px solid rgba(245, 158, 11, 0.15);
+            color: #f59e0b;
+            padding: 3px 10px;
+            border-radius: 30px;
+            font-size: 0.6rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .voucher-card .voucher-actions button:hover {
+            background: rgba(245, 158, 11, 0.2);
+        }
+        .voucher-card .voucher-actions button.danger {
+            border-color: rgba(239, 68, 68, 0.25);
+            color: #ef4444;
+        }
+        .voucher-card .voucher-actions button.danger:hover {
+            background: rgba(239, 68, 68, 0.12);
+        }
+
+        /* TABLE - TIGHT */
+        .table-wrap {
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.7rem;
+        }
+        th {
+            text-align: left;
+            padding: 6px 6px;
+            color: #9ca3af;
+            font-weight: 600;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            white-space: nowrap;
+        }
+        td {
+            padding: 6px 6px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            vertical-align: middle;
+        }
+        .no-data {
+            text-align: center;
+            color: #6b7280;
+            padding: 16px 0;
+            font-size: 0.75rem;
+        }
+
+        /* SWAL OVERRIDE */
+        .swal2-popup {
+            background: #111424 !important;
+            border: 1px solid rgba(245, 158, 11, 0.2);
+        }
+        .swal2-title {
+            color: #fff !important;
+        }
+        .swal2-html-container {
+            color: #d1d5db !important;
+        }
+        .swal2-confirm {
+            background: linear-gradient(135deg, #fbbf24, #f59e0b) !important;
+            color: #111424 !important;
+        }
+        .swal2-cancel {
+            background: #374151 !important;
+            color: #fff !important;
+        }
+        .swal2-input,
+        .swal2-textarea {
+            background: #0b0d17 !important;
+            border: 1px solid rgba(255, 255, 255, 0.08) !important;
+            color: #fff !important;
+        }
+
+        @media (max-width: 600px) {
+            #pinLockScreen {
+                padding: 24px 16px;
+            }
+            .pin-key {
+                font-size: 1.1rem;
+                padding: 12px 0;
+            }
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 8px;
+            }
+            .stat-card .number {
+                font-size: 1rem;
+            }
+            .voucher-grid {
+                grid-template-columns: 1fr;
+            }
+            .promo-header {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 8px;
+            }
+            .promo-header .actions {
+                justify-content: center;
+            }
+            .panel {
+                padding: 12px 12px;
+            }
+            .voucher-card {
+                padding: 10px 12px;
+            }
+            table {
+                font-size: 0.6rem;
+            }
+            th,
+            td {
+                padding: 4px 4px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ====== PIN LOCK SCREEN ====== -->
+    <div id="pinLockScreen">
+        <div class="lock-icon"><i class="fa-solid fa-bullhorn"></i></div>
+        <h2>Promotions</h2>
+        <p>Enter your PIN</p>
+        <div class="pin-dots" id="pinDots">
+            <div class="pin-dot" id="dot1"></div>
+            <div class="pin-dot" id="dot2"></div>
+            <div class="pin-dot" id="dot3"></div>
+            <div class="pin-dot" id="dot4"></div>
+        </div>
+        <div class="pin-keypad" id="pinKeypad">
+            <div class="pin-key" data-value="1">1</div>
+            <div class="pin-key" data-value="2">2</div>
+            <div class="pin-key" data-value="3">3</div>
+            <div class="pin-key" data-value="4">4</div>
+            <div class="pin-key" data-value="5">5</div>
+            <div class="pin-key" data-value="6">6</div>
+            <div class="pin-key" data-value="7">7</div>
+            <div class="pin-key" data-value="8">8</div>
+            <div class="pin-key" data-value="9">9</div>
+            <div class="pin-key empty"></div>
+            <div class="pin-key" data-value="0">0</div>
+            <div class="pin-key" id="pinDelete"><i class="fa-solid fa-delete-left icon"></i></div>
+        </div>
+        <div class="pin-error-msg" id="pinErrorMsg">Incorrect PIN. Try again.</div>
+    </div>
+
+    <!-- ====== DASHBOARD ====== -->
+    <div id="dashboard">
+        <div class="promo-container">
+
+            <!-- HEADER -->
+            <header class="promo-header">
+                <div class="brand">
+                    <i class="fa-solid fa-bullhorn"></i>
+                    <h1>Promotions</h1>
+                    <span>Manager</span>
+                </div>
+                <div class="actions">
+                    <button onclick="refreshData()"><i class="fa-solid fa-rotate"></i></button>
+                    <button class="danger" onclick="logoutPromo()"><i class="fa-solid fa-sign-out-alt"></i></button>
+                </div>
+            </header>
+
+            <!-- STATS -->
+            <div class="stats-grid" id="statsGrid">
+                <div class="stat-card">
+                    <span class="icon"><i class="fa-solid fa-ticket"></i></span>
+                    <div class="number" id="totalVouchers">0</div>
+                    <div class="label">Total</div>
+                </div>
+                <div class="stat-card">
+                    <span class="icon"><i class="fa-solid fa-check-circle"></i></span>
+                    <div class="number" id="activeVouchers">0</div>
+                    <div class="label">Active</div>
+                </div>
+                <div class="stat-card">
+                    <span class="icon"><i class="fa-solid fa-coins"></i></span>
+                    <div class="number" id="totalDistributed">₦0</div>
+                    <div class="label">Distributed</div>
+                </div>
+                <div class="stat-card">
+                    <span class="icon"><i class="fa-solid fa-users"></i></span>
+                    <div class="number" id="uniqueUsers">0</div>
+                    <div class="label">Users</div>
+                </div>
+            </div>
+
+            <!-- GENERATE -->
+            <div class="panel">
+                <div class="flex-row">
+                    <button class="btn-primary" onclick="createVoucher()"><i class="fa-solid fa-wand-magic-sparkles"></i> Generate</button>
+                </div>
+                <p style="font-size:0.6rem;color:#6b7280;">Amount · Users · Expiry – auto‑split</p>
+            </div>
+
+            <!-- VOUCHER LIST -->
+            <div class="panel">
+                <h3><i class="fa-solid fa-list"></i> Vouchers</h3>
+                <div class="voucher-grid" id="voucherGrid">
+                    <div class="no-data">Loading...</div>
+                </div>
+            </div>
+
+            <!-- REDEMPTIONS -->
+            <div class="panel">
+                <h3><i class="fa-solid fa-clock-rotate-left"></i> Recent Claims</h3>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>User</th><th>Voucher</th><th>Amount</th><th>Time</th></tr></thead>
+                        <tbody id="redemptionBody">
+                            <tr><td colspan="4" class="no-data">None yet.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // FIREBASE CONFIG
+        // ============================================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyDUIQ5s-MI2V3rsi_uWBbRb5YGcFmjjKK4",
+            authDomain: "nexus-earn-1.firebaseapp.com",
+            projectId: "nexus-earn-1",
+            storageBucket: "nexus-earn-1.firebasestorage.app",
+            messagingSenderId: "779765076952",
+            appId: "1:779765076952:web:fa5fac51bef82e74b598ad",
+            databaseURL: "https://nexus-earn-1-default-rtdb.europe-west1.firebasedatabase.app"
+        };
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const rtdb = firebase.database();
+        const auth = firebase.auth();
+
+        // ============================================================
+        // PIN LOCK
+        // ============================================================
+        const CORRECT_PIN = '3562';
+        let enteredPin = '';
+        const pinDots = { 1: document.getElementById('dot1'), 2: document.getElementById('dot2'), 3: document.getElementById('dot3'),
+            4: document.getElementById('dot4') };
+        const pinErrorMsg = document.getElementById('pinErrorMsg');
+
+        function updateDots() {
+            for (let i = 1; i <= 4; i++) {
+                pinDots[i].className = i <= enteredPin.length ? 'pin-dot filled' : 'pin-dot';
+            }
+        }
+
+        function handlePinInput(value) {
+            if (enteredPin.length >= 4) return;
+            enteredPin += value;
+            updateDots();
+            if (enteredPin.length === 4) {
+                if (enteredPin === CORRECT_PIN) {
+                    document.getElementById('pinLockScreen').style.display = 'none';
+                    document.getElementById('dashboard').classList.add('active');
+                    refreshData();
+                } else {
+                    for (let i = 1; i <= 4; i++) pinDots[i].classList.add('error');
+                    pinErrorMsg.classList.add('show');
+                    setTimeout(() => {
+                        for (let i = 1; i <= 4; i++) pinDots[i].classList.remove('error');
+                        pinErrorMsg.classList.remove('show');
+                        enteredPin = '';
+                        updateDots();
+                    }, 800);
+                }
+            }
+        }
+
+        function handleDelete() {
+            if (enteredPin.length > 0) {
+                enteredPin = enteredPin.slice(0, -1);
+                updateDots();
+            }
+        }
+
+        document.querySelectorAll('.pin-key[data-value]').forEach(key => {
+            key.addEventListener('click', function() { handlePinInput(this.dataset.value); });
+        });
+        document.getElementById('pinDelete').addEventListener('click', handleDelete);
+        document.addEventListener('keydown', function(e) {
+            if (e.key >= '0' && e.key <= '9') handlePinInput(e.key);
+            else if (e.key === 'Backspace') handleDelete();
+        });
+
+        // ============================================================
+        // HELPERS
+        // ============================================================
+        function generateVoucherCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ0123456789';
+            let code = '';
+            for (let i = 0; i < 6; i++) code += chars.charAt(Math.floor(Math.random() * chars.length));
+            return code;
+        }
+
+        function generateSplits(total, n) {
+            if (n <= 0 || total <= 0) return [];
+            const splits = [];
+            let remaining = total;
+            for (let i = 0; i < n; i++) {
+                const ratio = (n - i) / n;
+                let amt = Math.round(total * ratio / ((n + 1) / 2));
+                if (amt < 1) amt = 1;
+                if (i === n - 1) amt = remaining;
+                splits.push(amt);
+                remaining -= amt;
+            }
+            if (remaining > 0) splits[splits.length - 1] += remaining;
+            return splits.map(s => Math.max(1, s));
+        }
+
+        // ============================================================
+        // DATA
+        // ============================================================
+        let allVouchers = [],
+            allRedemptions = [];
+
+        async function loadData() {
+            try {
+                const [vSnap, rSnap] = await Promise.all([
+                    rtdb.ref('progressiveVouchers').once('value'),
+                    rtdb.ref('voucherRedemptions').once('value')
+                ]);
+                const vouchers = vSnap.val() || {};
+                allVouchers = [];
+                for (const key in vouchers) allVouchers.push({ id: key, ...vouchers[key] });
+                allVouchers.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+
+                const redemptions = rSnap.val() || {};
+                allRedemptions = [];
+                for (const key in redemptions) allRedemptions.push({ id: key, ...redemptions[key] });
+                allRedemptions.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+                renderVouchers();
+                renderRedemptions();
+                updateStats();
+            } catch (e) { console.error(e); }
+        }
+
+        function renderVouchers() {
+            const grid = document.getElementById('voucherGrid');
+            if (allVouchers.length === 0) {
+                grid.innerHTML = '<div class="no-data">No vouchers.</div>';
+                return;
+            }
+            let html = '';
+            allVouchers.forEach(v => {
+                const isActive = v.isActive !== false;
+                const isFullyClaimed = v.isFullyClaimed || false;
+                const expiry = v.expiry ? new Date(v.expiry) : null;
+                const isExpired = expiry && expiry < new Date();
+                let statusClass = 'active',
+                    statusText = 'Active';
+                if (isExpired) { statusClass = 'expired';
+                    statusText = 'Expired'; } else if (isFullyClaimed) { statusClass = 'claimed';
+                    statusText = 'Fully Claimed'; } else if (!isActive) { statusClass = 'expired';
+                    statusText = 'Inactive'; }
+                const claimedCount = (v.claimedBy || []).length;
+                const splits = v.splitAmounts || [];
+                html += `
+                    <div class="voucher-card">
+                        <div class="voucher-code">${v.code || 'N/A'}</div>
+                        <div class="voucher-details">
+                            <div>₦${(v.remainingAmount || 0).toLocaleString()} · ${claimedCount}/${v.totalPeople || 0}</div>
+                            <div class="amounts">${splits.map(s => `<span>₦${s}</span>`).join('')}</div>
+                            ${expiry ? `<div style="font-size:0.55rem;color:#6b7280;">⏱ ${expiry.toLocaleString()}</div>` : ''}
+                        </div>
+                        <div><span class="voucher-status ${statusClass}">${statusText}</span></div>
+                        <div class="voucher-actions">
+                            <button onclick="toggleVoucher('${v.id}')">${isActive ? 'Deactivate' : 'Activate'}</button>
+                            <button class="danger" onclick="deleteVoucher('${v.id}')">Delete</button>
+                        </div>
+                    </div>
+                `;
+            });
+            grid.innerHTML = html;
+        }
+
+        function renderRedemptions() {
+            const tbody = document.getElementById('redemptionBody');
+            if (allRedemptions.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="no-data">None yet.</td></tr>';
+                return;
+            }
+            const recent = allRedemptions.slice(0, 15);
+            let html = '';
+            recent.forEach(r => {
+                const time = r.timestamp ? new Date(r.timestamp).toLocaleString() : '';
+                html += `
+                    <tr>
+                        <td>${r.username || r.userId?.substring(0,6) || 'User'}</td>
+                        <td>${r.voucherCode || 'N/A'}</td>
+                        <td>+₦${(r.amountClaimed || 0).toLocaleString()}</td>
+                        <td style="white-space:nowrap;font-size:0.6rem;">${time}</td>
+                    </tr>
+                `;
+            });
+            tbody.innerHTML = html;
+        }
+
+        function updateStats() {
+            let total = allVouchers.length,
+                active = 0,
+                distributed = 0;
+            const users = new Set();
+            allVouchers.forEach(v => {
+                if (v.isActive !== false && !v.isFullyClaimed) {
+                    const expiry = v.expiry ? new Date(v.expiry) : null;
+                    if (!expiry || expiry > new Date()) active++;
+                }
+                const claimed = v.claimedBy || [];
+                claimed.forEach(uid => users.add(uid));
+                (v.claimedAmounts || []).forEach(amt => distributed += amt);
+            });
+            document.getElementById('totalVouchers').textContent = total;
+            document.getElementById('activeVouchers').textContent = active;
+            document.getElementById('totalDistributed').textContent = '₦' + distributed.toLocaleString();
+            document.getElementById('uniqueUsers').textContent = users.size;
+        }
+
+        // ============================================================
+        // CREATE VOUCHER
+        // ============================================================
+        async function createVoucher() {
+            const { value: form } = await Swal.fire({
+                title: 'Generate Voucher',
+                html: `
+                    <input id="swal-amount" class="swal2-input" type="number" placeholder="Amount (₦)" min="100" />
+                    <input id="swal-people" class="swal2-input" type="number" placeholder="Users" min="1" />
+                    <input id="swal-expiry" class="swal2-input" type="datetime-local" placeholder="Expiry" />
+                `,
+                focusConfirm: false,
+                showCancelButton: true,
+                confirmButtonColor: '#f59e0b',
+                confirmButtonText: 'Generate',
+                preConfirm: () => {
+                    const amount = parseInt(document.getElementById('swal-amount').value);
+                    const people = parseInt(document.getElementById('swal-people').value);
+                    const expiry = document.getElementById('swal-expiry').value || null;
+                    if (!amount || amount < 100) { Swal.showValidationMessage('Min ₦100'); return; }
+                    if (!people || people < 1) { Swal.showValidationMessage('Min 1 user'); return; }
+                    const splits = generateSplits(amount, people);
+                    if (splits.length === 0 || splits.reduce((a, b) => a + b, 0) !== amount) {
+                        Swal.showValidationMessage('Split error. Try again.');
+                        return;
+                    }
+                    return { amount, people, splits, expiry };
+                }
+            });
+            if (!form) return;
+
+            const code = generateVoucherCode();
+            await rtdb.ref('progressiveVouchers').push({
+                code,
+                name: `Voucher ${code}`,
+                splitAmounts: form.splits,
+                totalPeople: form.people,
+                remainingClaims: form.people,
+                remainingAmount: form.amount,
+                currentClaimIndex: 0,
+                claimedBy: [],
+                claimedAmounts: [],
+                isActive: true,
+                isFullyClaimed: false,
+                expiry: form.expiry || null,
+                createdAt: new Date().toISOString()
+            });
+
+            const preview = form.splits.map((s, i) => `#${i+1}: ₦${s}`).join(' · ');
+            await Swal.fire({
+                title: '✅ Generated!',
+                html: `
+                    <div style="text-align:left;font-size:0.85rem;">
+                        <p><strong>Code:</strong> <span style="color:#f59e0b;font-family:monospace;font-size:1.1rem;">${code}</span></p>
+                        <p><strong>Amount:</strong> ₦${form.amount.toLocaleString()} · <strong>Users:</strong> ${form.people}</p>
+                        <hr style="border-color:rgba(255,255,255,0.08);margin:8px 0;">
+                        <p style="font-size:0.75rem;color:#9ca3af;">${preview}</p>
+                        ${form.expiry ? `<p style="margin-top:6px;font-size:0.7rem;color:#6b7280;">⏱ Expires: ${new Date(form.expiry).toLocaleString()}</p>` : ''}
+                    </div>
+                `,
+                icon: 'success',
+                background: '#111424',
+                color: '#fff',
+                confirmButtonColor: '#f59e0b'
+            });
+            refreshData();
+        }
+
+        // ============================================================
+        // MANAGE VOUCHERS
+        // ============================================================
+        async function toggleVoucher(id) {
+            const v = allVouchers.find(x => x.id === id);
+            if (!v) return;
+            await rtdb.ref('progressiveVouchers/' + id).update({ isActive: !(v.isActive !== false) });
+            refreshData();
+        }
+
+        async function deleteVoucher(id) {
+            const confirm = await Swal.fire({
+                title: 'Delete?',
+                text: 'This cannot be undone.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#ef4444',
+                cancelButtonColor: '#f59e0b',
+                background: '#111424',
+                color: '#fff'
+            });
+            if (!confirm.isConfirmed) return;
+            await rtdb.ref('progressiveVouchers/' + id).remove();
+            refreshData();
+        }
+
+        // ============================================================
+        // REFRESH & LOGOUT
+        // ============================================================
+        function refreshData() {
+            loadData();
+            Swal.fire({ title: 'Refreshed', icon: 'success', timer: 800, showConfirmButton: false, background: '#111424',
+                color: '#fff' });
+        }
+
+        function logoutPromo() {
+            Swal.fire({
+                title: 'Logout?',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#ef4444',
+                cancelButtonColor: '#f59e0b',
+                background: '#111424',
+                color: '#fff'
+            }).then(r => { if (r.isConfirmed) window.location.href = 'index.html'; });
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+    <title>Admin Control – NEXUS EARN</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+        body {
+            background: #0b0d17;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        .admin-container {
+            width: 100%;
+            max-width: 1000px;
+            background: #111424;
+            border-radius: 28px;
+            padding: 30px 24px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+            position: relative;
+            transition: all 0.3s;
+            min-height: 400px;
+        }
+
+        .roles-header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .roles-header h1 {
+            font-size: 2.2rem;
+            font-weight: 900;
+            color: #fff;
+        }
+        .roles-header h1 span {
+            background: linear-gradient(135deg, #f5d061, #e5b842);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .roles-header p {
+            color: #9ca3af;
+            font-size: 0.95rem;
+            margin-top: 4px;
+        }
+
+        .roles-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+        }
+
+        .role-card {
+            background: #1b203a;
+            border: 2px solid rgba(255, 255, 255, 0.06);
+            border-radius: 24px;
+            padding: 24px 14px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            text-decoration: none;
+            color: inherit;
+            position: relative;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+        }
+        .role-card:hover {
+            transform: translateY(-8px) scale(1.02);
+            border-color: rgba(229, 184, 66, 0.4);
+            box-shadow: 0 16px 40px rgba(229, 184, 66, 0.15);
+        }
+        .role-card .icon {
+            font-size: 2.6rem;
+            color: #e5b842;
+            margin-bottom: 8px;
+            transition: transform 0.3s;
+        }
+        .role-card:hover .icon {
+            transform: scale(1.1) rotate(-3deg);
+        }
+        .role-card .name {
+            font-size: 1.05rem;
+            font-weight: 800;
+            color: #fff;
+            letter-spacing: 0.3px;
+        }
+        .role-card .desc {
+            font-size: 0.68rem;
+            color: #9ca3af;
+            margin-top: 3px;
+        }
+
+        /* SUPER ADMIN – full width, glowing */
+        .role-card.super {
+            grid-column: 1 / -1;
+            background: linear-gradient(145deg, #1b203a, #2a1f2e);
+            border: 3px solid transparent;
+            background-clip: padding-box;
+            padding: 30px 20px;
+            position: relative;
+            box-shadow: 0 0 40px rgba(229, 184, 66, 0.15);
+            animation: glowPulse 2.5s ease-in-out infinite;
+            overflow: hidden;
+        }
+        .role-card.super::before {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border-radius: 26px;
+            padding: 4px;
+            background: conic-gradient(from 0deg, #f5d061, #e5b842, #f97316, #e5b842, #f5d061);
+            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: xor;
+            mask-composite: exclude;
+            animation: rotateBorder 4s linear infinite;
+            z-index: 0;
+        }
+        .role-card.super > * {
+            position: relative;
+            z-index: 1;
+        }
+        @keyframes rotateBorder {
+            0% { filter: hue-rotate(0deg); }
+            100% { filter: hue-rotate(360deg); }
+        }
+        @keyframes glowPulse {
+            0%, 100% { box-shadow: 0 0 40px rgba(229, 184, 66, 0.15); }
+            50% { box-shadow: 0 0 70px rgba(229, 184, 66, 0.4); }
+        }
+        .role-card.super .icon {
+            color: #f5d061;
+            text-shadow: 0 0 30px rgba(229, 184, 66, 0.4);
+        }
+        .role-card.super .name {
+            background: linear-gradient(135deg, #f5d061, #e5b842);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-size: 1.5rem;
+        }
+        .role-card.super .desc {
+            font-size: 0.85rem;
+            color: #c1b8a8;
+        }
+        .role-card.super .badge-premium {
+            display: inline-block;
+            font-size: 0.6rem;
+            padding: 3px 12px;
+            border-radius: 30px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border: 1px solid rgba(229, 184, 66, 0.3);
+            background: rgba(229, 184, 66, 0.1);
+            color: #e5b842;
+            margin-top: 8px;
+        }
+
+        @media (max-width: 600px) {
+            .admin-container { padding: 20px 16px; }
+            .roles-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+            .role-card.super { grid-column: 1 / -1; }
+            .role-card .name { font-size: 0.9rem; }
+            .role-card .icon { font-size: 2rem; }
+            .role-card.super .name { font-size: 1.2rem; }
+            .roles-header h1 { font-size: 1.6rem; }
+        }
+        @media (max-width: 420px) {
+            .roles-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="admin-container">
+
+        <div class="roles-header">
+            <h1>Admin <span>Control Centre</span></h1>
+            <p>Select your role to access your dashboard</p>
+        </div>
+
+        <div class="roles-grid" id="rolesGrid">
+
+            <!-- SUPER ADMIN – glowing, full width -->
+            <a href="admin.html" class="role-card super">
+                <div class="icon"><i class="fa-solid fa-crown"></i></div>
+                <div class="name">Super Admin</div>
+                <div class="desc">Supreme control – all systems</div>
+                <div class="badge-premium"><i class="fa-solid fa-lock"></i> Secured</div>
+            </a>
+
+            <!-- CUSTOMER CARE -->
+            <a href="care.html" class="role-card">
+                <div class="icon"><i class="fa-solid fa-headset"></i></div>
+                <div class="name">Customer Care</div>
+                <div class="desc">Support &amp; user management</div>
+            </a>
+
+            <!-- DEPOSIT VERIFICATION -->
+            <a href="deposit.html" class="role-card">
+                <div class="icon"><i class="fa-solid fa-money-bill-transfer"></i></div>
+                <div class="name">Deposit Verification</div>
+                <div class="desc">Approve/reject deposits</div>
+            </a>
+
+            <!-- WITHDRAWAL / PAYOUT -->
+            <a href="withdraw.html" class="role-card">
+                <div class="icon"><i class="fa-solid fa-hand-holding-dollar"></i></div>
+                <div class="name">Withdrawal/Payout</div>
+                <div class="desc">Approve &amp; send payments</div>
+            </a>
+
+            <!-- RECORD KEEPER -->
+            <a href="records.html" class="role-card">
+                <div class="icon"><i class="fa-solid fa-clock-rotate-left"></i></div>
+                <div class="name">Record Keeper</div>
+                <div class="desc">Logs, UIDs, system records</div>
+            </a>
+
+            <!-- PROMOTIONS MANAGER (VOUCHER) -->
+            <a href="voucher.html" class="role-card">
+                <div class="icon"><i class="fa-solid fa-bullhorn"></i></div>
+                <div class="name">Promotions Manager</div>
+                <div class="desc">Vouchers, campaigns, bonuses</div>
+            </a>
+
+            <!-- SECRETARY (CALCULATOR) -->
+            <a href="secretary.html" class="role-card">
+                <div class="icon"><i class="fa-solid fa-calculator"></i></div>
+                <div class="name">Secretary</div>
+                <div class="desc">Calculate money, profits, losses</div>
+            </a>
+
+        </div>
+    </div>
+
+    <script>
+        // No PIN – just role selection.
+        // Each dashboard handles its own PIN.
+        console.log('✅ Admin gateway ready.');
+    </script>
+</body>
+</html>

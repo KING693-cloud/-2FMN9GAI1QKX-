@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+    <title>Record Keeper – NEXUS EARN</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+        body {
+            background: #0b0d17;
+            color: #fff;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        /* ---- PIN LOCK SCREEN ---- */
+        #pinLockScreen {
+            background: #111424;
+            border: 1px solid rgba(229, 184, 66, 0.2);
+            border-radius: 28px;
+            padding: 40px 30px;
+            max-width: 380px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+            transition: opacity 0.5s ease, transform 0.5s ease;
+        }
+        #pinLockScreen .lock-icon {
+            font-size: 3rem;
+            color: #a855f7;
+            margin-bottom: 10px;
+        }
+        #pinLockScreen h2 {
+            font-size: 1.4rem;
+            font-weight: 800;
+            color: #fff;
+        }
+        #pinLockScreen h2 span {
+            background: linear-gradient(135deg, #c084fc, #a855f7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        #pinLockScreen p {
+            color: #9ca3af;
+            font-size: 0.85rem;
+            margin: 6px 0 20px;
+        }
+
+        .pin-dots {
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .pin-dot {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            border: 2px solid #4a5568;
+            background: transparent;
+            transition: all 0.3s;
+        }
+        .pin-dot.filled {
+            border-color: #a855f7;
+            background: #a855f7;
+            box-shadow: 0 0 10px rgba(168, 85, 247, 0.3);
+        }
+        .pin-dot.error {
+            border-color: #ef4444;
+            background: #ef4444;
+            animation: shake 0.3s;
+        }
+
+        @keyframes shake {
+            0%,
+            100% {
+                transform: translateX(0);
+            }
+            25% {
+                transform: translateX(-6px);
+            }
+            75% {
+                transform: translateX(6px);
+            }
+        }
+
+        .pin-keypad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            max-width: 260px;
+            margin: 0 auto;
+        }
+        .pin-key {
+            background: #1b203a;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 14px;
+            padding: 16px 0;
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #fff;
+            cursor: pointer;
+            transition: all 0.2s;
+            user-select: none;
+        }
+        .pin-key:hover {
+            background: #2a2f4a;
+            border-color: #a855f7;
+        }
+        .pin-key:active {
+            transform: scale(0.92);
+        }
+        .pin-key.empty {
+            background: transparent;
+            border: none;
+            cursor: default;
+        }
+        .pin-key.empty:hover {
+            background: transparent;
+            border: none;
+        }
+        .pin-key .icon {
+            font-size: 1.2rem;
+            color: #9ca3af;
+        }
+
+        .pin-error-msg {
+            color: #ef4444;
+            font-size: 0.75rem;
+            margin-top: 12px;
+            display: none;
+        }
+        .pin-error-msg.show {
+            display: block;
+        }
+
+        /* ---- DASHBOARD (hidden until PIN correct) ---- */
+        #dashboard {
+            display: none;
+            width: 100%;
+            max-width: 1200px;
+            margin: 0 auto;
+            animation: fadeIn 0.6s ease;
+        }
+        #dashboard.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* ---- DASHBOARD STYLES ---- */
+        .records-header {
+            background: #1b203a;
+            border: 1px solid rgba(168, 85, 247, 0.3);
+            border-radius: 20px;
+            padding: 16px 24px;
+            margin-bottom: 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .records-header .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .records-header .brand i {
+            font-size: 2rem;
+            color: #a855f7;
+        }
+        .records-header .brand h1 {
+            font-size: 1.4rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #c084fc, #a855f7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .records-header .brand span {
+            font-size: 0.6rem;
+            background: rgba(168, 85, 247, 0.15);
+            color: #a855f7;
+            padding: 2px 10px;
+            border-radius: 30px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .records-header .actions {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        .records-header .actions button {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #fff;
+            padding: 8px 16px;
+            border-radius: 30px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .records-header .actions button:hover {
+            background: rgba(168, 85, 247, 0.15);
+            border-color: #a855f7;
+            color: #a855f7;
+        }
+        .records-header .actions button.danger:hover {
+            background: rgba(239, 68, 68, 0.15);
+            border-color: #ef4444;
+            color: #ef4444;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+        .stat-card {
+            background: #161a2e;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 16px 12px;
+            text-align: center;
+        }
+        .stat-card .number {
+            font-size: 1.6rem;
+            font-weight: 800;
+            color: #a855f7;
+        }
+        .stat-card .label {
+            font-size: 0.65rem;
+            color: #9ca3af;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-top: 4px;
+        }
+        .stat-card .icon {
+            font-size: 1.2rem;
+            color: #c084fc;
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        .panel {
+            background: #161a2e;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 18px 20px;
+            margin-bottom: 18px;
+        }
+        .panel h3 {
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: #a855f7;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .panel h3 i {
+            color: #c084fc;
+        }
+
+        .filter-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 16px;
+            align-items: center;
+        }
+        .filter-row input,
+        .filter-row select {
+            background: #0b0d17;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 10px;
+            padding: 8px 14px;
+            color: #fff;
+            font-size: 0.85rem;
+            outline: none;
+            flex: 1;
+            min-width: 150px;
+        }
+        .filter-row input:focus,
+        .filter-row select:focus {
+            border-color: #a855f7;
+        }
+        .filter-row input::placeholder {
+            color: #4a5568;
+        }
+        .filter-row select option {
+            background: #111424;
+            color: #fff;
+        }
+        .filter-row button {
+            background: rgba(168, 85, 247, 0.1);
+            border: 1px solid rgba(168, 85, 247, 0.2);
+            color: #a855f7;
+            padding: 8px 20px;
+            border-radius: 30px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.8rem;
+            white-space: nowrap;
+        }
+        .filter-row button:hover {
+            background: rgba(168, 85, 247, 0.2);
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.78rem;
+        }
+        th {
+            text-align: left;
+            padding: 10px 8px;
+            color: #9ca3af;
+            font-weight: 600;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            white-space: nowrap;
+        }
+        td {
+            padding: 10px 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            vertical-align: middle;
+        }
+        .event-type {
+            display: inline-block;
+            font-size: 0.55rem;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 20px;
+            text-transform: uppercase;
+        }
+        .event-type.deposit {
+            background: rgba(59, 130, 246, 0.15);
+            color: #3b82f6;
+        }
+        .event-type.withdrawal {
+            background: rgba(245, 158, 11, 0.15);
+            color: #f59e0b;
+        }
+        .event-type.earning {
+            background: rgba(16, 185, 129, 0.15);
+            color: #10b981;
+        }
+        .event-type.bonus {
+            background: rgba(168, 85, 247, 0.15);
+            color: #a855f7;
+        }
+        .event-type.activation {
+            background: rgba(236, 72, 153, 0.15);
+            color: #ec4899;
+        }
+        .event-type.admin {
+            background: rgba(239, 68, 68, 0.15);
+            color: #ef4444;
+        }
+        .event-type.other {
+            background: rgba(255, 255, 255, 0.05);
+            color: #9ca3af;
+        }
+
+        .user-link {
+            color: #a855f7;
+            cursor: pointer;
+            text-decoration: underline;
+        }
+        .user-link:hover {
+            color: #c084fc;
+        }
+
+        .no-data {
+            text-align: center;
+            color: #6b7280;
+            padding: 20px 0;
+            font-size: 0.85rem;
+        }
+
+        /* SWAL OVERRIDE */
+        .swal2-popup {
+            background: #111424 !important;
+            border: 1px solid rgba(168, 85, 247, 0.2);
+        }
+        .swal2-title {
+            color: #fff !important;
+        }
+        .swal2-html-container {
+            color: #d1d5db !important;
+        }
+        .swal2-confirm {
+            background: linear-gradient(135deg, #c084fc, #a855f7) !important;
+            color: #fff !important;
+        }
+        .swal2-cancel {
+            background: #374151 !important;
+            color: #fff !important;
+        }
+
+        @media (max-width: 600px) {
+            #pinLockScreen {
+                padding: 30px 20px;
+            }
+            .pin-key {
+                font-size: 1.2rem;
+                padding: 14px 0;
+            }
+            .records-header {
+                flex-direction: column;
+                gap: 12px;
+                align-items: stretch;
+            }
+            .records-header .actions {
+                justify-content: center;
+            }
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .filter-row {
+                flex-direction: column;
+            }
+            .filter-row input,
+            .filter-row select {
+                min-width: 100%;
+            }
+            table {
+                font-size: 0.7rem;
+            }
+            th,
+            td {
+                padding: 6px 4px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ====== PIN LOCK SCREEN ====== -->
+    <div id="pinLockScreen">
+        <div class="lock-icon"><i class="fa-solid fa-clock-rotate-left"></i></div>
+        <h2>Record <span>Keeper</span></h2>
+        <p>Enter your PIN to access the activity logs</p>
+
+        <div class="pin-dots" id="pinDots">
+            <div class="pin-dot" id="dot1"></div>
+            <div class="pin-dot" id="dot2"></div>
+            <div class="pin-dot" id="dot3"></div>
+            <div class="pin-dot" id="dot4"></div>
+        </div>
+
+        <div class="pin-keypad" id="pinKeypad">
+            <div class="pin-key" data-value="1">1</div>
+            <div class="pin-key" data-value="2">2</div>
+            <div class="pin-key" data-value="3">3</div>
+            <div class="pin-key" data-value="4">4</div>
+            <div class="pin-key" data-value="5">5</div>
+            <div class="pin-key" data-value="6">6</div>
+            <div class="pin-key" data-value="7">7</div>
+            <div class="pin-key" data-value="8">8</div>
+            <div class="pin-key" data-value="9">9</div>
+            <div class="pin-key empty"></div>
+            <div class="pin-key" data-value="0">0</div>
+            <div class="pin-key" id="pinDelete"><i class="fa-solid fa-delete-left icon"></i></div>
+        </div>
+
+        <div class="pin-error-msg" id="pinErrorMsg">Incorrect PIN. Try again.</div>
+    </div>
+
+    <!-- ====== DASHBOARD (hidden) ====== -->
+    <div id="dashboard">
+        <div class="records-container">
+
+            <!-- HEADER -->
+            <header class="records-header">
+                <div class="brand">
+                    <i class="fa-solid fa-clock-rotate-left"></i>
+                    <h1>Record Keeper</h1>
+                    <span>Logger</span>
+                </div>
+                <div class="actions">
+                    <button onclick="refreshLogs()"><i class="fa-solid fa-rotate"></i> Refresh</button>
+                    <button class="danger" onclick="logoutRecords()"><i class="fa-solid fa-sign-out-alt"></i> Logout</button>
+                </div>
+            </header>
+
+            <!-- STATS -->
+            <div class="stats-grid" id="statsGrid">
+                <div class="stat-card">
+                    <span class="icon"><i class="fa-solid fa-list"></i></span>
+                    <div class="number" id="statTotal">0</div>
+                    <div class="label">Total Events</div>
+                </div>
+                <div class="stat-card">
+                    <span class="icon"><i class="fa-solid fa-users"></i></span>
+                    <div class="number" id="statUsers">0</div>
+                    <div class="label">Unique Users</div>
+                </div>
+                <div class="stat-card">
+                    <span class="icon"><i class="fa-solid fa-calendar-day"></i></span>
+                    <div class="number" id="statToday">0</div>
+                    <div class="label">Today's Events</div>
+                </div>
+                <div class="stat-card">
+                    <span class="icon"><i class="fa-solid fa-clock"></i></span>
+                    <div class="number" id="statLast24h">0</div>
+                    <div class="label">Last 24h</div>
+                </div>
+            </div>
+
+            <!-- ACTIVITY LOG -->
+            <div class="panel">
+                <h3><i class="fa-solid fa-receipt"></i> Activity Log</h3>
+                <div class="filter-row">
+                    <input type="text" id="searchInput" placeholder="Search by username or UID..." />
+                    <select id="typeFilter">
+                        <option value="all">All Types</option>
+                        <option value="deposit">Deposit</option>
+                        <option value="withdrawal">Withdrawal</option>
+                        <option value="earning">Earning</option>
+                        <option value="bonus">Bonus</option>
+                        <option value="activation">VIP Activation</option>
+                        <option value="admin">Admin Action</option>
+                        <option value="other">Other</option>
+                    </select>
+                    <button onclick="applyFilters()"><i class="fa-solid fa-filter"></i> Filter</button>
+                    <button onclick="resetFilters()"><i class="fa-solid fa-times"></i> Clear</button>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Timestamp</th>
+                                <th>User</th>
+                                <th>Event</th>
+                                <th>Type</th>
+                                <th>Details</th>
+                            </tr>
+                        </thead>
+                        <tbody id="logTableBody">
+                            <tr><td colspan="5" style="text-align:center;color:#6b7280;">Loading...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // FIREBASE CONFIG
+        // ============================================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyDUIQ5s-MI2V3rsi_uWBbRb5YGcFmjjKK4",
+            authDomain: "nexus-earn-1.firebaseapp.com",
+            projectId: "nexus-earn-1",
+            storageBucket: "nexus-earn-1.firebasestorage.app",
+            messagingSenderId: "779765076952",
+            appId: "1:779765076952:web:fa5fac51bef82e74b598ad",
+            databaseURL: "https://nexus-earn-1-default-rtdb.europe-west1.firebasedatabase.app"
+        };
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const rtdb = firebase.database();
+        const auth = firebase.auth();
+
+        // ============================================================
+        // PIN LOCK LOGIC
+        // ============================================================
+        const CORRECT_PIN = '1111';
+        let enteredPin = '';
+
+        const pinDots = {
+            1: document.getElementById('dot1'),
+            2: document.getElementById('dot2'),
+            3: document.getElementById('dot3'),
+            4: document.getElementById('dot4')
+        };
+        const pinErrorMsg = document.getElementById('pinErrorMsg');
+
+        function updateDots() {
+            for (let i = 1; i <= 4; i++) {
+                const dot = pinDots[i];
+                if (i <= enteredPin.length) {
+                    dot.className = 'pin-dot filled';
+                } else {
+                    dot.className = 'pin-dot';
+                }
+            }
+        }
+
+        function handlePinInput(value) {
+            if (enteredPin.length >= 4) return;
+            enteredPin += value;
+            updateDots();
+            if (enteredPin.length === 4) {
+                if (enteredPin === CORRECT_PIN) {
+                    document.getElementById('pinLockScreen').style.display = 'none';
+                    document.getElementById('dashboard').classList.add('active');
+                    refreshLogs();
+                } else {
+                    for (let i = 1; i <= 4; i++) pinDots[i].classList.add('error');
+                    pinErrorMsg.classList.add('show');
+                    setTimeout(() => {
+                        for (let i = 1; i <= 4; i++) pinDots[i].classList.remove('error');
+                        pinErrorMsg.classList.remove('show');
+                        enteredPin = '';
+                        updateDots();
+                    }, 800);
+                }
+            }
+        }
+
+        function handleDelete() {
+            if (enteredPin.length > 0) {
+                enteredPin = enteredPin.slice(0, -1);
+                updateDots();
+            }
+        }
+
+        document.querySelectorAll('.pin-key[data-value]').forEach(key => {
+            key.addEventListener('click', function() {
+                handlePinInput(this.dataset.value);
+            });
+        });
+        document.getElementById('pinDelete').addEventListener('click', handleDelete);
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key >= '0' && e.key <= '9') handlePinInput(e.key);
+            else if (e.key === 'Backspace') handleDelete();
+        });
+
+        // ============================================================
+        // DASHBOARD FUNCTIONS
+        // ============================================================
+
+        let allEvents = [];
+        let filteredEvents = [];
+
+        // Fetch all events from multiple nodes and combine
+        async function fetchAllEvents() {
+            try {
+                const [ledgerSnap, depositsSnap, withdrawalsSnap, adminNotifSnap] = await Promise.all([
+                    rtdb.ref('ledger').once('value'),
+                    rtdb.ref('deposits').once('value'),
+                    rtdb.ref('withdrawals').once('value'),
+                    rtdb.ref('admin/notifications').once('value')
+                ]);
+
+                const events = [];
+
+                // Ledger events (earnings, bonuses, activations, adjustments)
+                const ledger = ledgerSnap.val() || {};
+                for (const key in ledger) {
+                    const item = ledger[key];
+                    let type = 'other';
+                    const title = (item.title || '').toLowerCase();
+                    if (title.includes('deposit')) type = 'deposit';
+                    else if (title.includes('withdrawal')) type = 'withdrawal';
+                    else if (title.includes('earning') || title.includes('daily')) type = 'earning';
+                    else if (title.includes('bonus') || title.includes('welcome')) type = 'bonus';
+                    else if (title.includes('activated') || title.includes('vip')) type = 'activation';
+                    else if (title.includes('manual')) type = 'admin';
+                    events.push({
+                        timestamp: item.timestamp || new Date(0).toISOString(),
+                        uid: item.uid || 'unknown',
+                        event: title || 'Ledger entry',
+                        type: type,
+                        details: `Amount: ₦${(item.amount || 0).toLocaleString()} (${item.type || 'credit'})`
+                    });
+                }
+
+                // Deposits
+                const deposits = depositsSnap.val() || {};
+                for (const key in deposits) {
+                    const d = deposits[key];
+                    events.push({
+                        timestamp: d.timestamp || new Date(0).toISOString(),
+                        uid: d.uid || 'unknown',
+                        event: `Deposit of ₦${(d.amount || 0).toLocaleString()}`,
+                        type: 'deposit',
+                        details: `Narration: ${d.narrationCode || 'N/A'} – Status: ${d.status || 'pending'}`
+                    });
+                }
+
+                // Withdrawals
+                const withdrawals = withdrawalsSnap.val() || {};
+                for (const key in withdrawals) {
+                    const w = withdrawals[key];
+                    events.push({
+                        timestamp: w.timestamp || new Date(0).toISOString(),
+                        uid: w.uid || 'unknown',
+                        event: `Withdrawal of ₦${(w.grossAmount || 0).toLocaleString()}`,
+                        type: 'withdrawal',
+                        details: `Bank: ${w.bankName || 'N/A'} – Status: ${w.status || 'pending'}`
+                    });
+                }
+
+                // Admin notifications
+                const notifs = adminNotifSnap.val() || {};
+                for (const key in notifs) {
+                    const n = notifs[key];
+                    events.push({
+                        timestamp: n.timestamp || new Date(0).toISOString(),
+                        uid: n.targetUid || 'admin',
+                        event: n.message || 'Admin action',
+                        type: 'admin',
+                        details: `Admin: ${n.adminName || 'Admin'}`
+                    });
+                }
+
+                // Sort by timestamp descending (newest first)
+                events.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+                return events;
+            } catch (e) {
+                console.error('Error fetching events:', e);
+                return [];
+            }
+        }
+
+        // Load and render
+        async function loadLogs() {
+            const tbody = document.getElementById('logTableBody');
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#6b7280;">Loading...</td></tr>';
+            try {
+                allEvents = await fetchAllEvents();
+                filteredEvents = [...allEvents];
+                renderLogs(filteredEvents);
+                updateStats(filteredEvents);
+            } catch (e) {
+                console.error(e);
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#ef4444;">Error loading logs.</td></tr>';
+            }
+        }
+
+        function renderLogs(events) {
+            const tbody = document.getElementById('logTableBody');
+            if (!events || events.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="no-data">No events found.</td></tr>';
+                return;
+            }
+            // Limit to 200 for performance
+            const display = events.slice(0, 200);
+            let html = '';
+            display.forEach(e => {
+                const time = e.timestamp ? new Date(e.timestamp).toLocaleString() : 'Unknown';
+                const typeClass = e.type || 'other';
+                html += `
+                    <tr>
+                        <td style="white-space:nowrap;">${time}</td>
+                        <td><span class="user-link" onclick="viewUser('${e.uid}')">${e.uid.substring(0,8)}</span></td>
+                        <td>${e.event}</td>
+                        <td><span class="event-type ${typeClass}">${typeClass}</span></td>
+                        <td>${e.details || ''}</td>
+                    </tr>
+                `;
+            });
+            tbody.innerHTML = html;
+        }
+
+        // Update stats
+        function updateStats(events) {
+            const total = events.length;
+            const users = new Set();
+            const now = new Date();
+            const todayStr = now.toDateString();
+            let todayCount = 0;
+            let last24hCount = 0;
+            const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+
+            events.forEach(e => {
+                if (e.uid && e.uid !== 'unknown') users.add(e.uid);
+                const d = new Date(e.timestamp);
+                if (d.toDateString() === todayStr) todayCount++;
+                if (d >= yesterday) last24hCount++;
+            });
+
+            document.getElementById('statTotal').textContent = total.toLocaleString();
+            document.getElementById('statUsers').textContent = users.size;
+            document.getElementById('statToday').textContent = todayCount;
+            document.getElementById('statLast24h').textContent = last24hCount;
+        }
+
+        // Filters
+        function applyFilters() {
+            const search = document.getElementById('searchInput').value.toLowerCase().trim();
+            const type = document.getElementById('typeFilter').value;
+
+            let filtered = [...allEvents];
+            if (search) {
+                filtered = filtered.filter(e =>
+                    e.uid.toLowerCase().includes(search) ||
+                    e.event.toLowerCase().includes(search)
+                );
+            }
+            if (type !== 'all') {
+                filtered = filtered.filter(e => e.type === type);
+            }
+            filteredEvents = filtered;
+            renderLogs(filteredEvents);
+            updateStats(filteredEvents);
+        }
+
+        function resetFilters() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('typeFilter').value = 'all';
+            filteredEvents = [...allEvents];
+            renderLogs(filteredEvents);
+            updateStats(filteredEvents);
+        }
+
+        // View user (read-only)
+        async function viewUser(uid) {
+            if (!uid || uid === 'unknown' || uid === 'admin') {
+                return Swal.fire({ title: 'Info', text: 'This is a system event, not a specific user.', icon: 'info',
+                    background: '#111424', color: '#fff' });
+            }
+            const snap = await rtdb.ref('users/' + uid).once('value');
+            const u = snap.val();
+            if (!u) {
+                return Swal.fire({ title: 'Not found', text: 'User does not exist.', icon: 'error', background: '#111424',
+                    color: '#fff' });
+            }
+            Swal.fire({
+                title: `👤 ${u.username || 'User'}`,
+                html: `
+                    <div style="text-align:left;font-size:0.85rem;">
+                        <p><strong>UID:</strong> ${uid}</p>
+                        <p><strong>Email:</strong> ${u.email || 'N/A'}</p>
+                        <p><strong>Phone:</strong> ${u.phone || 'N/A'}</p>
+                        <p><strong>Balance:</strong> ₦${(u.balance || 0).toLocaleString()}</p>
+                        <p><strong>VIP Tier:</strong> ${u.tierCode || 'NONE'}</p>
+                        <p><strong>Status:</strong> ${u.status || 'active'}</p>
+                    </div>
+                `,
+                icon: 'info',
+                background: '#111424',
+                color: '#fff',
+                confirmButtonColor: '#a855f7',
+                width: '90%',
+                maxWidth: '500px'
+            });
+        }
+
+        // Refresh
+        function refreshLogs() {
+            loadLogs();
+            Swal.fire({ title: 'Refreshed', icon: 'success', timer: 1000, showConfirmButton: false, background: '#111424',
+                color: '#fff' });
+        }
+
+        // Logout
+        function logoutRecords() {
+            Swal.fire({
+                title: 'Logout?',
+                text: 'Go back to gateway?',
+                icon: 'question',
+                showCancelButton: true,
+                background: '#111424',
+                color: '#fff',
+                confirmButtonColor: '#ef4444',
+                cancelButtonColor: '#a855f7'
+            }).then(result => {
+                if (result.isConfirmed) {
+                    window.location.href = 'index.html';
+                }
+            });
+        }
+
+        // ============================================================
+        // INIT
+        // ============================================================
+        // Dashboard loads after correct PIN.
+    </script>
+</body>
+</html>

@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+    <title>Super Admin – NEXUS EARN</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+        body {
+            background: #0b0d17;
+            color: #fff;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        /* ---- PIN LOCK SCREEN ---- */
+        #pinLockScreen {
+            background: #111424;
+            border: 1px solid rgba(229, 184, 66, 0.2);
+            border-radius: 28px;
+            padding: 40px 30px;
+            max-width: 380px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+            transition: opacity 0.5s ease, transform 0.5s ease;
+        }
+        #pinLockScreen .lock-icon {
+            font-size: 3rem;
+            color: #e5b842;
+            margin-bottom: 10px;
+        }
+        #pinLockScreen h2 {
+            font-size: 1.4rem;
+            font-weight: 800;
+            color: #fff;
+        }
+        #pinLockScreen h2 span {
+            background: linear-gradient(135deg, #f5d061, #e5b842);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        #pinLockScreen p {
+            color: #9ca3af;
+            font-size: 0.85rem;
+            margin: 6px 0 20px;
+        }
+
+        .pin-dots {
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .pin-dot {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            border: 2px solid #4a5568;
+            background: transparent;
+            transition: all 0.3s;
+        }
+        .pin-dot.filled {
+            border-color: #e5b842;
+            background: #e5b842;
+            box-shadow: 0 0 10px rgba(229, 184, 66, 0.3);
+        }
+        .pin-dot.error {
+            border-color: #ef4444;
+            background: #ef4444;
+            animation: shake 0.3s;
+        }
+
+        @keyframes shake {
+            0%,
+            100% {
+                transform: translateX(0);
+            }
+            25% {
+                transform: translateX(-6px);
+            }
+            75% {
+                transform: translateX(6px);
+            }
+        }
+
+        .pin-keypad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            max-width: 260px;
+            margin: 0 auto;
+        }
+        .pin-key {
+            background: #1b203a;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 14px;
+            padding: 16px 0;
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #fff;
+            cursor: pointer;
+            transition: all 0.2s;
+            user-select: none;
+        }
+        .pin-key:hover {
+            background: #2a2f4a;
+            border-color: #e5b842;
+        }
+        .pin-key:active {
+            transform: scale(0.92);
+        }
+        .pin-key.empty {
+            background: transparent;
+            border: none;
+            cursor: default;
+        }
+        .pin-key.empty:hover {
+            background: transparent;
+            border: none;
+        }
+        .pin-key .icon {
+            font-size: 1.2rem;
+            color: #9ca3af;
+        }
+
+        .pin-error-msg {
+            color: #ef4444;
+            font-size: 0.75rem;
+            margin-top: 12px;
+            display: none;
+        }
+        .pin-error-msg.show {
+            display: block;
+        }
+
+        /* ---- DASHBOARD (hidden until PIN correct) ---- */
+        #dashboard {
+            display: none;
+            width: 100%;
+            max-width: 900px;
+            margin: 0 auto;
+            animation: fadeIn 0.6s ease;
+        }
+        #dashboard.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* ---- DASHBOARD STYLES (same as before) ---- */
+        .super-header {
+            background: linear-gradient(135deg, #1b203a, #2a1f2e);
+            border: 1px solid rgba(229, 184, 66, 0.3);
+            border-radius: 20px;
+            padding: 16px 24px;
+            margin-bottom: 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 0 40px rgba(229, 184, 66, 0.1);
+            animation: glowPulse 3s infinite;
+        }
+        @keyframes glowPulse {
+            0%,
+            100% {
+                box-shadow: 0 0 40px rgba(229, 184, 66, 0.1);
+            }
+            50% {
+                box-shadow: 0 0 60px rgba(229, 184, 66, 0.2);
+            }
+        }
+        .super-header .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .super-header .brand i {
+            font-size: 2rem;
+            color: #f5d061;
+            text-shadow: 0 0 20px rgba(229, 184, 66, 0.3);
+        }
+        .super-header .brand h1 {
+            font-size: 1.4rem;
+            font-weight: 900;
+            background: linear-gradient(135deg, #f5d061, #e5b842);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .super-header .brand span {
+            font-size: 0.6rem;
+            background: rgba(229, 184, 66, 0.15);
+            color: #e5b842;
+            padding: 2px 10px;
+            border-radius: 30px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .super-header .actions {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        .super-header .actions button {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #fff;
+            padding: 8px 16px;
+            border-radius: 30px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .super-header .actions button:hover {
+            background: rgba(229, 184, 66, 0.15);
+            border-color: #e5b842;
+            color: #e5b842;
+        }
+        .super-header .actions button.danger:hover {
+            background: rgba(239, 68, 68, 0.15);
+            border-color: #ef4444;
+            color: #ef4444;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+        .stat-card {
+            background: #161a2e;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 16px 12px;
+            text-align: center;
+        }
+        .stat-card .number {
+            font-size: 1.6rem;
+            font-weight: 800;
+            color: #e5b842;
+        }
+        .stat-card .label {
+            font-size: 0.65rem;
+            color: #9ca3af;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-top: 4px;
+        }
+        .stat-card .icon {
+            font-size: 1.2rem;
+            color: #f5d061;
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        .panel {
+            background: #161a2e;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 18px 20px;
+            margin-bottom: 18px;
+        }
+        .panel h3 {
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: #e5b842;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .panel h3 i {
+            color: #f5d061;
+        }
+
+        .vip-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: 8px;
+        }
+        .vip-item {
+            background: #0b0d17;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 10px;
+            padding: 10px 6px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .vip-item:hover {
+            border-color: rgba(229, 184, 66, 0.3);
+        }
+        .vip-item .vip-name {
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: #fff;
+        }
+        .vip-item .vip-status {
+            font-size: 0.55rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            padding: 2px 8px;
+            border-radius: 20px;
+            display: inline-block;
+            margin-top: 4px;
+        }
+        .vip-item .vip-status.enabled {
+            background: rgba(16, 185, 129, 0.15);
+            color: #10b981;
+        }
+        .vip-item .vip-status.disabled {
+            background: rgba(239, 68, 68, 0.15);
+            color: #ef4444;
+        }
+
+        .maintenance-toggle {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 6px 0;
+        }
+        .maintenance-toggle label {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #d1d5db;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+        }
+        .maintenance-toggle input[type="checkbox"] {
+            accent-color: #e5b842;
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+        }
+        .maintenance-toggle .status-badge {
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 4px 14px;
+            border-radius: 30px;
+            text-transform: uppercase;
+        }
+        .maintenance-toggle .status-badge.on {
+            background: rgba(239, 68, 68, 0.15);
+            color: #ef4444;
+        }
+        .maintenance-toggle .status-badge.off {
+            background: rgba(16, 185, 129, 0.15);
+            color: #10b981;
+        }
+        .maintenance-toggle .sub-text {
+            font-size: 0.7rem;
+            color: #6b7280;
+        }
+
+        /* SWAL OVERRIDE */
+        .swal2-popup {
+            background: #111424 !important;
+            border: 1px solid rgba(229, 184, 66, 0.2);
+        }
+        .swal2-title {
+            color: #fff !important;
+        }
+        .swal2-html-container {
+            color: #d1d5db !important;
+        }
+        .swal2-confirm {
+            background: linear-gradient(135deg, #f5d061, #e5b842) !important;
+            color: #111424 !important;
+        }
+        .swal2-cancel {
+            background: #374151 !important;
+            color: #fff !important;
+        }
+
+        @media (max-width: 600px) {
+            #pinLockScreen {
+                padding: 30px 20px;
+            }
+            .pin-key {
+                font-size: 1.2rem;
+                padding: 14px 0;
+            }
+            .super-header {
+                flex-direction: column;
+                gap: 12px;
+                align-items: stretch;
+            }
+            .super-header .actions {
+                justify-content: center;
+            }
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .vip-grid {
+                grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ====== PIN LOCK SCREEN ====== -->
+    <div id="pinLockScreen">
+        <div class="lock-icon"><i class="fa-solid fa-lock"></i></div>
+        <h2>Super <span>Admin</span></h2>
+        <p>Enter your PIN to access the command centre</p>
+
+        <div class="pin-dots" id="pinDots">
+            <div class="pin-dot" id="dot1"></div>
+            <div class="pin-dot" id="dot2"></div>
+            <div class="pin-dot" id="dot3"></div>
+            <div class="pin-dot" id="dot4"></div>
+        </div>
+
+        <div class="pin-keypad" id="pinKeypad">
+            <!-- Row 1 -->
+            <div class="pin-key" data-value="1">1</div>
+            <div class="pin-key" data-value="2">2</div>
+            <div class="pin-key" data-value="3">3</div>
+            <!-- Row 2 -->
+            <div class="pin-key" data-value="4">4</div>
+            <div class="pin-key" data-value="5">5</div>
+            <div class="pin-key" data-value="6">6</div>
+            <!-- Row 3 -->
+            <div class="pin-key" data-value="7">7</div>
+            <div class="pin-key" data-value="8">8</div>
+            <div class="pin-key" data-value="9">9</div>
+            <!-- Row 4 -->
+            <div class="pin-key empty"></div>
+            <div class="pin-key" data-value="0">0</div>
+            <div class="pin-key" id="pinDelete"><i class="fa-solid fa-delete-left icon"></i></div>
+        </div>
+
+        <div class="pin-error-msg" id="pinErrorMsg">Incorrect PIN. Try again.</div>
+    </div>
+
+    <!-- ====== DASHBOARD (hidden) ====== -->
+    <div id="dashboard">
+        <div class="super-container">
+
+            <!-- HEADER -->
+            <header class="super-header">
+                <div class="brand">
+                    <i class="fa-solid fa-crown"></i>
+                    <h1>Super Admin</h1>
+                    <span>High Command</span>
+                </div>
+                <div class="actions">
+                    <button onclick="refreshAll()"><i class="fa-solid fa-rotate"></i> Refresh</button>
+                    <button class="danger" onclick="logoutAdmin()"><i class="fa-solid fa-sign-out-alt"></i> Logout</button>
+                </div>
+            </header>
+
+            <!-- STATS -->
+            <div class="stats-grid" id="statsGrid">
+                <div class="stat-card">
+                    <span class="icon"><i class="fa-solid fa-users"></i></span>
+                    <div class="number" id="statUsers">0</div>
+                    <div class="label">Total Users</div>
+                </div>
+                <div class="stat-card">
+                    <span class="icon"><i class="fa-solid fa-money-bill-wave"></i></span>
+                    <div class="number" id="statDeposits">₦0</div>
+                    <div class="label">Total Deposits</div>
+                </div>
+                <div class="stat-card">
+                    <span class="icon"><i class="fa-solid fa-arrow-up"></i></span>
+                    <div class="number" id="statWithdrawals">₦0</div>
+                    <div class="label">Total Withdrawals</div>
+                </div>
+                <div class="stat-card">
+                    <span class="icon"><i class="fa-solid fa-clock"></i></span>
+                    <div class="number" id="statPending">0</div>
+                    <div class="label">Pending Requests</div>
+                </div>
+            </div>
+
+            <!-- VIP PLANS -->
+            <div class="panel">
+                <h3><i class="fa-solid fa-crown"></i> VIP Plans</h3>
+                <p style="font-size:0.7rem;color:#9ca3af;margin-bottom:10px;">Click a VIP to toggle ON/OFF</p>
+                <div class="vip-grid" id="vipGrid">
+                    <div style="color:#6b7280;font-size:0.8rem;">Loading...</div>
+                </div>
+            </div>
+
+            <!-- MAINTENANCE -->
+            <div class="panel">
+                <h3><i class="fa-solid fa-tools"></i> System Maintenance</h3>
+                <div class="maintenance-toggle">
+                    <label>
+                        <input type="checkbox" id="maintenanceToggle" onchange="toggleMaintenance()" />
+                        Enable Maintenance Mode
+                    </label>
+                    <span class="status-badge off" id="maintenanceStatus">Off</span>
+                </div>
+                <p class="sub-text">When ON, all users will see a maintenance page.</p>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // FIREBASE CONFIG
+        // ============================================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyDUIQ5s-MI2V3rsi_uWBbRb5YGcFmjjKK4",
+            authDomain: "nexus-earn-1.firebaseapp.com",
+            projectId: "nexus-earn-1",
+            storageBucket: "nexus-earn-1.firebasestorage.app",
+            messagingSenderId: "779765076952",
+            appId: "1:779765076952:web:fa5fac51bef82e74b598ad",
+            databaseURL: "https://nexus-earn-1-default-rtdb.europe-west1.firebasedatabase.app"
+        };
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const rtdb = firebase.database();
+        const auth = firebase.auth();
+
+        // ============================================================
+        // PIN LOCK LOGIC
+        // ============================================================
+        const CORRECT_PIN = '1960';
+        let enteredPin = '';
+
+        const pinDots = {
+            1: document.getElementById('dot1'),
+            2: document.getElementById('dot2'),
+            3: document.getElementById('dot3'),
+            4: document.getElementById('dot4')
+        };
+        const pinErrorMsg = document.getElementById('pinErrorMsg');
+
+        function updateDots() {
+            for (let i = 1; i <= 4; i++) {
+                const dot = pinDots[i];
+                if (i <= enteredPin.length) {
+                    dot.className = 'pin-dot filled';
+                } else {
+                    dot.className = 'pin-dot';
+                }
+            }
+        }
+
+        function handlePinInput(value) {
+            if (enteredPin.length >= 4) return;
+            enteredPin += value;
+            updateDots();
+            if (enteredPin.length === 4) {
+                // Check PIN
+                if (enteredPin === CORRECT_PIN) {
+                    // Correct – show dashboard
+                    document.getElementById('pinLockScreen').style.display = 'none';
+                    document.getElementById('dashboard').classList.add('active');
+                    // Load dashboard data
+                    refreshAll();
+                } else {
+                    // Wrong – shake and clear
+                    for (let i = 1; i <= 4; i++) {
+                        pinDots[i].classList.add('error');
+                    }
+                    pinErrorMsg.classList.add('show');
+                    setTimeout(() => {
+                        for (let i = 1; i <= 4; i++) {
+                            pinDots[i].classList.remove('error');
+                        }
+                        pinErrorMsg.classList.remove('show');
+                        enteredPin = '';
+                        updateDots();
+                    }, 800);
+                }
+            }
+        }
+
+        function handleDelete() {
+            if (enteredPin.length > 0) {
+                enteredPin = enteredPin.slice(0, -1);
+                updateDots();
+            }
+        }
+
+        // Keypad event listeners
+        document.querySelectorAll('.pin-key[data-value]').forEach(key => {
+            key.addEventListener('click', function() {
+                const val = this.dataset.value;
+                handlePinInput(val);
+            });
+        });
+
+        document.getElementById('pinDelete').addEventListener('click', handleDelete);
+
+        // Also allow keyboard input
+        document.addEventListener('keydown', function(e) {
+            if (e.key >= '0' && e.key <= '9') {
+                handlePinInput(e.key);
+            } else if (e.key === 'Backspace') {
+                handleDelete();
+            } else if (e.key === 'Enter') {
+                // If PIN length is 4, it will auto-check
+            }
+        });
+
+        // ============================================================
+        // DASHBOARD FUNCTIONS
+        // ============================================================
+
+        // Stats
+        async function loadStats() {
+            try {
+                const [usersSnap, depositsSnap, withdrawalsSnap] = await Promise.all([
+                    rtdb.ref('users').once('value'),
+                    rtdb.ref('deposits').once('value'),
+                    rtdb.ref('withdrawals').once('value')
+                ]);
+                const users = usersSnap.val() || {};
+                const deposits = depositsSnap.val() || {};
+                const withdrawals = withdrawalsSnap.val() || {};
+
+                let totalUsers = Object.keys(users).length;
+                let totalDeposits = 0;
+                let totalWithdrawals = 0;
+                let pendingCount = 0;
+
+                for (const key in deposits) {
+                    const d = deposits[key];
+                    totalDeposits += d.amount || 0;
+                    if (d.status === 'pending') pendingCount++;
+                }
+                for (const key in withdrawals) {
+                    const w = withdrawals[key];
+                    totalWithdrawals += w.grossAmount || 0;
+                    if (w.status === 'pending') pendingCount++;
+                }
+
+                document.getElementById('statUsers').textContent = totalUsers.toLocaleString();
+                document.getElementById('statDeposits').textContent = '₦' + totalDeposits.toLocaleString();
+                document.getElementById('statWithdrawals').textContent = '₦' + totalWithdrawals.toLocaleString();
+                document.getElementById('statPending').textContent = pendingCount;
+            } catch (e) { console.error('Stats error:', e); }
+        }
+
+        // VIP Management
+        const ALL_VIPS = [
+            'VIP1', 'VIP2', 'VIP3', 'VIP4', 'VIP5',
+            'VIP6', 'VIP7', 'VIP8', 'VIP9', 'VIP10',
+            'VIP11', 'VIP12', 'VIP13'
+        ];
+
+        async function loadVIPs() {
+            const container = document.getElementById('vipGrid');
+            container.innerHTML = 'Loading...';
+            try {
+                const snap = await rtdb.ref('settings/platform/disabledVIPs').once('value');
+                const disabledList = snap.val() || [];
+
+                let html = '';
+                ALL_VIPS.forEach(vip => {
+                    const isDisabled = disabledList.includes(vip);
+                    const statusClass = isDisabled ? 'disabled' : 'enabled';
+                    const statusText = isDisabled ? 'Disabled' : 'Enabled';
+                    html += `
+                            <div class="vip-item" onclick="toggleVIP('${vip}')">
+                                <div class="vip-name">${vip}</div>
+                                <div class="vip-status ${statusClass}">${statusText}</div>
+                            </div>
+                        `;
+                });
+                container.innerHTML = html;
+            } catch (e) {
+                container.innerHTML = '<span style="color:#ef4444;">Error loading VIPs.</span>';
+            }
+        }
+
+        async function toggleVIP(vip) {
+            try {
+                const snap = await rtdb.ref('settings/platform/disabledVIPs').once('value');
+                let list = snap.val() || [];
+
+                if (list.includes(vip)) {
+                    list = list.filter(v => v !== vip);
+                    await rtdb.ref('settings/platform/disabledVIPs').set(list);
+                    Swal.fire({
+                        title: `${vip} Enabled ✅`,
+                        icon: 'success',
+                        timer: 1200,
+                        showConfirmButton: false,
+                        background: '#111424',
+                        color: '#fff'
+                    });
+                } else {
+                    list.push(vip);
+                    await rtdb.ref('settings/platform/disabledVIPs').set(list);
+                    Swal.fire({
+                        title: `${vip} Disabled ❌`,
+                        icon: 'warning',
+                        timer: 1200,
+                        showConfirmButton: false,
+                        background: '#111424',
+                        color: '#fff'
+                    });
+                }
+                loadVIPs();
+            } catch (e) {
+                Swal.fire({ title: 'Error', text: 'Could not update VIP status.', icon: 'error', background: '#111424',
+                    color: '#fff' });
+            }
+        }
+
+        // Maintenance
+        async function toggleMaintenance() {
+            const checked = document.getElementById('maintenanceToggle').checked;
+            await rtdb.ref('settings/platform/maintenanceMode').set(checked);
+            updateMaintenanceUI(checked);
+            Swal.fire({
+                title: checked ? 'Maintenance ON' : 'Maintenance OFF',
+                icon: checked ? 'warning' : 'success',
+                timer: 1500,
+                showConfirmButton: false,
+                background: '#111424',
+                color: '#fff'
+            });
+        }
+
+        function updateMaintenanceUI(checked) {
+            const statusEl = document.getElementById('maintenanceStatus');
+            if (checked) {
+                statusEl.textContent = 'ON';
+                statusEl.className = 'status-badge on';
+            } else {
+                statusEl.textContent = 'Off';
+                statusEl.className = 'status-badge off';
+            }
+        }
+
+        async function loadMaintenanceState() {
+            const snap = await rtdb.ref('settings/platform/maintenanceMode').once('value');
+            const val = snap.val() || false;
+            document.getElementById('maintenanceToggle').checked = val;
+            updateMaintenanceUI(val);
+        }
+
+        // Refresh all
+        async function refreshAll() {
+            await Promise.all([
+                loadStats(),
+                loadVIPs(),
+                loadMaintenanceState()
+            ]);
+            Swal.fire({ title: 'Refreshed!', icon: 'success', timer: 1000, showConfirmButton: false, background: '#111424',
+                color: '#fff' });
+        }
+
+        // Logout
+        function logoutAdmin() {
+            Swal.fire({
+                title: 'Logout?',
+                text: 'Go back to gateway?',
+                icon: 'question',
+                showCancelButton: true,
+                background: '#111424',
+                color: '#fff',
+                confirmButtonColor: '#ef4444',
+                cancelButtonColor: '#e5b842'
+            }).then(result => {
+                if (result.isConfirmed) {
+                    window.location.href = 'index.html';
+                }
+            });
+        }
+
+        // ============================================================
+        // INIT
+        // ============================================================
+        // No auto-load – the PIN screen is shown, dashboard hidden.
+        // The dashboard functions will be called after correct PIN.
+    </script>
+</body>
+</html>
